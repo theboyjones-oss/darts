@@ -1,0 +1,207 @@
+import { Scene } from './scene.js';
+import { Tracker } from './tracker.js';
+import { DartHand, PAR, drift, median, clamp } from './hand.js';
+import { hit, Match } from './board.js';
+import { sfx, sound, wake, loadSounds, crowd, caller, sleep } from './sound.js';
+
+const $ = s => document.querySelector(s), body = document.body, N = window.Native || null, view = $('#view');
+const store = {
+  get(k, d) { try { const v = N ? N.load(k) : localStorage.getItem('darts_' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { const s = JSON.stringify(v); N ? N.save(k, s) : localStorage.setItem('darts_' + k, s); } catch { /* private mode */ } },
+};
+const G = { mode: 'load', finger: false, kind: store.get('kind', 'free'), opt: { speed: 'normal', forgive: 'normal', feel: 'normal', sound: true, crowd: 'on', caller: true, double: true, ...store.get('opt', {}) }, par: store.get('par', null), shape: store.get('shape', 0), warm: null, match: null, wait: 0, close: false, best: store.get('best', {}), miss: 0, look: 0, throws: 0 };
+const tune = () => { sound.on = G.opt.sound; sound.crowd = G.opt.crowd; sound.caller = G.opt.caller; scene.crowd = G.opt.crowd !== 'off'; };
+const scene = new Scene(view); tune(); let tracker = null, hand = null;
+
+/* ---------- the hand ---------- */
+function newHand() {
+  hand = new DartHand({
+    grab() { if (G.mode !== 'play') return; if (G.match.over || G.again) return again(); sfx.grab(); buzz(0); scene.ready(true); hideCall(); tension(); },
+    loose(r) { if (G.mode === 'play') loose(r); },
+    settle(r) { if (G.mode === 'play') settle(r); },
+    slack(why) { if (G.mode === 'play') say({ still: ['No throw there', 'Swing your hand forward as you let go'], lost: ['Lost sight of your hand', 'Hold it up again'], down: ['Dart put away', 'Raise your hand for another'] }[why], 1900); },
+    learn(k) { G.shape = k; store.set('shape', k); },
+  }, { ...G.opt, shape: G.shape });
+}
+function onFrame(m, t) { if (G.mode !== 'play' || G.finger) return; if (m) G.look = performance.now(); hand.busy = !!G.wait; hand.feed(m, t); tracker.find.keep = hand.state === 'held' || hand.state === 'after'; }
+
+const par = () => G.par || PAR;
+/** Where a throw lands: where you aimed, higher if it was harder than usual and lower if softer. */
+function landing(r) { const ratio = r.speed / par(); return { x: r.x, y: r.y + (G.warm ? 0 : drift(ratio, G.finger ? 'easy' : G.opt.forgive, G.finger ? 0 : r.far)), ratio }; }
+function loose(r) {
+  sfx.loose(); buzz(1); G.wait = 1; G.close = true; hint(); const at = landing(r); G.strength = at.ratio;
+  scene.throw(at, clamp(0.44 / Math.max(0.5, at.ratio) ** 0.6, 0.3, 0.62), landed);
+}
+function settle(r) {
+  const at = landing(r); G.strength = at.ratio; G.off = at.y - r.y; scene.steer(at);
+  if (G.finger) return; if (G.warm) { G.warm.push(r.speed); } else { G.par = clamp(par() + (clamp(r.speed, par() * 0.6, par() * 1.5) - par()) * 0.06, 0.9, 7); store.set('par', G.par); }
+}
+/** The room holds its breath when the third dart could make a huge score, or this dart could win. */
+function tension() { crowd.settle(0.5); G.nudge = 0; const m = G.match, o = !G.warm && m.out; if (!G.warm && ((m.visit.length === 2 && m.sum >= 100) || (o && o.length === 1))) G.tense = crowd.play('ooh', 0.75, 0.25, 1); }
+const party = () => G.opt.crowd !== 'off', chance = p => Math.random() < p;
+
+function landed(d) {
+  const h = hit(d.land.x, d.land.y); sfx.hit(!h.on); scene.flash(h); buzz(2); G.throws++; if (G.tense) { G.tense.stop(0.12); G.tense = null; }
+  if (G.warm) {
+    const n = G.warm.length; call(n < 3 ? `${n} of 3` : 'Ready', n < 3 ? 'Keep them natural' : 'That’s your usual strength', n >= 3); if (n >= 3) { G.par = clamp(median(G.warm), 0.9, 7); store.set('par', G.par); } crowd.play(n < 3 ? 'clap' : ['cheer1', 'cheer2'], n < 3 ? 0.4 : 0.8); G.kick = n < 3 ? 1 : 2;
+    chalk(); return later(n < 3 ? 1250 : 1800, () => { G.close = false; if (n >= 3) { G.warm = null; scene.clearDarts(); begin(); } G.wait = 0; ready(); });
+  }
+  const r = G.match.add(h); if (!party()) sfx.score(r.bust ? 0 : h.value); chalk(); const good = h.value >= 40 || h.times === 3 || h.n === 25;
+  if (!r.end) { if (good) { crowd.play(['cheer1', 'cheer2', 'cheer3'], h.value >= 50 ? 0.85 : 0.6); G.kick = h.value >= 50 ? 2 : 1.5; if (h.value === 50) caller.say('bull'); } else if (!h.value) { crowd.play('aww', 0.6); } }
+  const how = G.strength, note = Math.abs(G.off) > 0.02 ? (how > 1 ? 'A bit hard, so it flew high' : 'A bit soft, so it dropped') : h.times === 3 || h.n === 25 || h.times === 2 ? h.name : h.value ? '' : h.name;
+  call(h.value ? String(h.value) : 'Miss', note, good);
+  if (!r.end) return later(1150, () => { G.close = false; G.wait = 0; ready(); });
+  later(r.won || r.sum >= 100 ? 550 : 850, () => visit(r));
+}
+
+/** Three darts are in: the caller calls it, the crowd answers, and the next three begin. */
+async function visit(r) {
+  const run = G.run, live = () => G.run === run, m = G.match, k = m.kind, key = m.down ? k + (m.double ? 'd' : '') : k, b = G.best[key] || 0, s = r.sum; let lines, least = 1500; G.close = false;
+  if (r.won) {
+    if (!b || m.darts < b) { G.best[key] = m.darts; store.set('best', G.best); } if (!party()) sfx.win(); crowd.play('roar'); scene.rain(); G.kick = 2; call('Game shot!', `${k} in ${m.darts} darts`, true, true); scene.cheer(5.2, 2, true); G.big = true; lines = ['shot', 'bow']; least = 4600;
+  } else if (r.bust) { if (!party()) sfx.bust(); crowd.play('aww'); call('Bust', `Back to ${m.left}`); lines = [caller.pick('bust1', 'bust2')]; } else {
+    if (!m.down && s > b) { G.best[key] = s; store.set('best', G.best); } if (!party()) sfx.visit(s);
+    call(String(s), s === 180 ? 'One hundred and eighty!' : s === 26 ? 'Bed and breakfast' : 'from three darts', s >= 60, s >= 100);
+    if (s === 180) { crowd.play('roar', 1, 0.15); scene.rain(); G.kick = 2; G.big = true; scene.cheer(7, 2, true); lines = [caller.pick('x1', 'x2', 'x3'), caller.pick('max1', 'max2', 'max3')]; least = 6500; }
+    else if (s >= 100) { crowd.play(['big1', 'big2'], 1, 0.35); if (s >= 140) scene.rain(); G.kick = 2; lines = ['s' + s, chance(0.6) && caller.pick('ton1', 'ton2', 'ton3', 'ton4')]; later(700, () => scene.cheer(2.8, 2, s >= 140)); least = 3300; }
+    else if (s >= 60) { crowd.play(['cheer1', 'cheer2', 'cheer3'], 0.85, 0.4); G.kick = 1.6; lines = ['s' + s, chance(0.4) && caller.pick('ok1', 'ok2', 'ok3')]; }
+    else if (s > 15) { crowd.play('clap', s >= 30 ? 0.55 : 0.35, 0.5); G.kick = 1; lines = ['s' + s]; }
+    else { crowd.play('aww', 0.7, 0.3); lines = ['s' + s, !s && m.visit.every(h => !h.on) ? caller.pick('wall1', 'wall2', 'wall3') : chance(0.55) && caller.pick('low1', 'low2', 'low3', 'low4', 'low5')]; G.sulk = s < 6; }
+  }
+  await Promise.all([caller.say(lines), sleep(least)]); if (!live()) return; G.big = G.sulk = false; scene.cut = 0;
+  if (r.won || s >= 100) G.tune = crowd.play('sing', 0.5, 0, 1);
+  if (r.won) { G.wait = 0; ready(); return later(3500, () => { if (hand.state !== 'held') caller.say('again'); }); }
+  hideCall(); scene.clearDarts(); m.next(); chalk(); G.wait = 0; ready(); needs();
+}
+/** "You require 121", but only when it can be done with these three darts. */
+function needs() { const m = G.match; if (m.down && m.out) later(350, () => { if (hand.state !== 'held' && !G.wait) caller.say(['r' + m.left, m.left <= 40 && chance(0.35) && 'match']); }); }
+const later = (ms, f) => { const id = G.run; setTimeout(() => { if (G.run === id) f(); }, ms); };
+const buzz = k => { if (N) N.haptic(k); };
+
+function chalk() {
+  const m = G.match, names = m ? m.visit.map(h => h.short) : [];
+  if (G.warm) return scene.write({ label: 'Warm-up', big: String(G.warm.length), small: 'of 3 throws', visit: [], sum: '' });
+  if (m.down) { const o = m.out; return scene.write({ label: 'To go', big: String(m.left), small: o ? o.join('  ') : m.darts === 1 ? '1 dart' : `${m.darts} darts`, visit: names, sum: m.sum }); }
+  scene.write({ label: 'Total', big: String(m.total + (m.visit.length < 3 ? m.sum : 0)), small: `Best three: ${G.best.free || 0}`, visit: names, sum: m.sum });
+}
+function ready() { scene.ready(true); G.again = G.match && G.match.over; hint(); }
+function again() { hand.drop(true); begin(); }
+function begin() { G.run = (G.run || 0) + 1; G.wait = 0; G.close = false; G.again = false; G.match = new Match(G.kind, G.opt.double); G.big = G.sulk = false; scene.cut = 0; crowd.settle(1.2); caller.hush(); scene.clearDarts(); hideCall(); chalk(); ready(); welcome(); }
+/** He opens every game, as soon as the sounds are in. */
+async function welcome() { const run = G.run; G.nudge = 0; await loadSounds(); await sleep(250); if (G.run !== run || G.mode !== 'play') return; crowd.hum(1); if (hand.state !== 'held' && !G.throwing) { crowd.play(['cheer1', 'cheer2', 'cheer3'], 0.7); G.kick = 2; caller.say(G.warm ? 'warm' : G.met ? caller.pick('open2', 'open3') : 'open1'); G.met = true; } }
+
+/* ---------- words on screen ---------- */
+let sayUntil = 0;
+function put(a, b) { const h = $('#hint'); if (!a) return h.classList.remove('on'); if (h.dataset.k !== a + b) { h.dataset.k = a + b; h.children[0].textContent = a; h.children[1].textContent = b; } h.classList.add('on'); }
+function say(p, ms) { sayUntil = performance.now() + ms; put(...p); }
+function hint() {
+  const now = performance.now(); if (G.mode !== 'play') return; if (G.wait) { sayUntil = 0; return put(''); } if (now < sayUntil) return;
+  if (G.finger) return hand.state === 'held' ? put('Flick up and let go', '') : put('Press and hold', G.again ? 'to play again' : 'then slide to aim');
+  if (hand.state === 'held') return G.throws < 4 || G.warm ? put('Throw!', 'Hand back, then forward, and open your fingers') : put('');
+  if (now - G.look > 700) return put('Raise your throwing hand', now - G.look > 7000 ? 'More light helps, and so does a plain background' : 'Looking for you');
+  put(G.again ? 'Pinch to play again' : 'Pinch to pick up a dart', G.throws < 6 ? 'Finger and thumb together, hand up' : '');
+}
+let callT = 0;
+function call(a, b, big, stay) { const c = $('#call'); clearTimeout(callT); c.className = ''; c.children[0].textContent = a; c.children[1].textContent = b || ''; void c.offsetWidth; c.className = (stay ? 'stay' : 'on') + (big ? ' big' : ''); }
+function hideCall() { $('#call').className = ''; }
+
+const pip = $('#pip').getContext('2d'); let pipAt = 0;
+const BONES = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [5, 9, 10, 11, 12], [9, 13, 14, 15, 16], [13, 17, 18, 19, 20], [0, 17]];
+/** The little picture: you, mirrored, zooming in with the tracker, with your hand drawn on top. */
+function drawPip(now) {
+  if (now - pipAt < 60 || !tracker || !tracker.stream) return; pipAt = now; const v = tracker.video, W = v.videoWidth, H = v.videoHeight, c = pip.canvas; if (!W) return;
+  const a = H > W ? 1 : 4 / 3; if (c.width !== Math.round(180 * a)) { c.width = Math.round(180 * a); c.height = 180; }
+  const k = tracker.find.locked ? tracker.crop : null, side = k ? Math.min(Math.max(k.s * 1.5, 120), Math.min(W / a, H)) : Math.min(W / a, H), cx = k ? k.x + k.s / 2 : W / 2, cy = k ? k.y + k.s / 2 : H / 2, to = { x: clamp(cx, side * a / 2, W - side * a / 2), y: clamp(cy, side / 2, H - side / 2), s: side };
+  const p = G.pip || (G.pip = to); for (const q of ['x', 'y', 's']) p[q] += (to[q] - p[q]) * 0.25; const x0 = p.x - p.s * a / 2, y0 = p.y - p.s / 2, z = c.height / p.s;
+  pip.save(); pip.translate(c.width, 0); pip.scale(-1, 1); pip.drawImage(v, x0, y0, p.s * a, p.s, 0, 0, c.width, c.height);
+  const m = tracker.now; if (m && m.p && now - G.look < 250) { const held = hand.state === 'held'; pip.strokeStyle = held ? '#ffcf4a' : '#f7efdc'; pip.lineWidth = 3; pip.lineJoin = pip.lineCap = 'round'; pip.shadowColor = '#000'; pip.shadowBlur = 4; for (const b of BONES) { pip.beginPath(); b.forEach((i, j) => { const x = (m.p[i][0] * W - x0) * z, y = (m.p[i][1] * H - y0) * z; j ? pip.lineTo(x, y) : pip.moveTo(x, y); }); pip.stroke(); } }
+  pip.restore();
+}
+
+/* ---------- pages ---------- */
+function mode(m, html) { G.mode = m; body.className = m + (G.finger ? ' finger' : ' hand'); if (html !== undefined) $('#sheet').innerHTML = html; const b = $('#sheet .go'); if (b && m === 'page') b.focus({ preventScroll: true }); if (N) N.keepOn(m === 'play'); }
+const pick = (id, title, now, list) => `<fieldset class="pick" id="${id}"><legend>${title}</legend>${list.map(([k, t, s]) => `<button data-v="${k}" aria-pressed="${k === now}">${t}${s ? `<small>${s}</small>` : ''}</button>`).join('')}</fieldset>`;
+const onPick = (id, f) => { const e = $('#' + id); if (e) e.onclick = v => { const b = v.target.closest('button'); if (!b) return; for (const o of e.querySelectorAll('button')) o.setAttribute('aria-pressed', o === b); f(b.dataset.v); }; };
+const I = d => `<svg viewBox="0 0 60 60" fill="none" stroke="#f7efdc" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`, A = '#e0b05a';
+const STEPS = `<ol class="steps">
+<li>${I(`<path d="M20 52c-2-9-8-14-8-22 0-4 4-5 6-1l3 5V14c0-4 5-4 5 0v11-15c0-4 6-4 6 0v15-12c0-4 5-4 5 0v13-8c0-4 5-4 5 0v17c0 8-4 11-4 17"/><path stroke="${A}" d="M50 16V4m-5 5 5-5 5 5"/>`)}Raise your hand</li>
+<li>${I(`<path d="M16 54c-2-8-5-12-4-20 1-6 8-10 16-9l10 2c4 1 4 6 0 6l-9-1m-1-7 8-6c4-3 7 2 4 5l-5 6M27 38l9 2c4 1 3 6-1 6l-8-1m7 1c0 4-3 8-8 8"/><path stroke="${A}" d="M34 28l22-14m0 0-8 0m8 0-3 7"/>`)}Pinch: you have a dart</li>
+<li>${I(`<circle cx="30" cy="30" r="21"/><circle cx="30" cy="30" r="9"/><circle cx="30" cy="30" r="1.8" fill="${A}" stroke="${A}"/><path stroke="${A}" d="M30 2v9m0 38v9M2 30h9m38 0h9"/>`)}Move to aim</li>
+<li>${I(`<path stroke="${A}" d="M20 34 54 14m0 0-10-1m10 1-5 9"/><path d="M6 24c5-6 9-8 14-8M4 40c4-2 7-3 10-3M12 54c5-2 8-5 11-9"/>`)}Throw and open your fingers</li></ol>`;
+
+function home() {
+  G.run = (G.run || 0) + 1; crowd.stop(); caller.hush(); scene.cut = 0; if (tracker) tracker.stop(); G.finger = false; scene.clearDarts(); scene.ready(false); scene.slatesOn(false); hideCall(); G.wait = 0; G.close = false; G.warm = null;
+  mode('page', `<h1>Darts</h1><p>Throw with your real hand. The camera does the rest.</p>${STEPS}${pick('kind', 'Game', G.kind, [['free', 'Practice'], ['301', '301'], ['501', '501']])}<div id="how">${pick('dbl', 'Finish on', G.opt.double ? 'y' : 'n', [['y', 'A double'], ['n', 'Any number']])}</div><button class="go" id="go">Start</button><button class="alt" id="fin">Play by touch or mouse</button><p class="note">Stand the screen at about head height, 1 to 3 metres away. The camera picture never leaves this device.</p>`);
+  const how = () => { $('#how').hidden = G.kind === 'free'; }; how(); onPick('kind', v => { G.kind = v; store.set('kind', v); how(); }); onPick('dbl', v => { G.opt.double = v === 'y'; store.set('opt', G.opt); }); $('#go').onclick = start; $('#fin').onclick = byFinger;
+}
+function play() { G.look = 0; scene.cut = 0; scene.slatesOn(true); newHand(); mode('play'); if (!G.finger && !G.par) { begin(); G.warm = []; chalk(); say(['Three warm-up throws', 'Throw naturally so the game learns your strength'], 4200); } else begin(); }
+function byFinger() { wake(); loadSounds(); if (tracker) tracker.stop(); G.finger = true; play(); }
+
+async function start(id) {
+  wake(); full(); if (loadSounds()) loadSounds().then(() => { if (G.mode === 'load') { crowd.hum(1.4); crowd.play('sing', 0.6, 0, 1); } }); scene.cheer(90, 1.4, true); G.finger = false; const run = G.run = (G.run || 0) + 1, dev = typeof id === 'string' ? id : store.get('cam', null);
+  mode('load', '<h2>Finding your hand</h2><p>Allow the camera if you’re asked.</p><div class="meter"><b id="ld"></b></div>'); const b = $('#ld'); b.style.transition = 'transform 7s cubic-bezier(.1,.7,.3,1)'; requestAnimationFrame(() => { b.style.transform = 'scaleX(.94)'; });
+  let at = 'camera';
+  try {
+    if (!tracker) tracker = new Tracker({ frame: onFrame, slow: () => store.set('slow', true), ended: () => { if (G.mode === 'play') trouble({ name: 'ended' }, 'camera'); } });
+    try { await tracker.start(dev); } catch (e) { if (!dev || e.name === 'NotAllowedError') throw e; store.set('cam', null); await tracker.start(); }
+    if (G.run !== run) return; at = 'tracker'; if (!tracker.worker) await tracker.load(store.get('slow', false)); if (G.run !== run) return; play();
+  } catch (e) { console.warn(e); if (at === 'tracker' && tracker) { tracker.stop(); if (tracker.worker) tracker.worker.terminate(); tracker = null; } if (G.run === run) trouble(e, at); }
+}
+function trouble(e, at) {
+  G.run++; scene.cut = 0; crowd.stop(); const t = at === 'tracker' ? ['The hand tracker didn’t start', 'Reload the page and try again. An up-to-date Chrome works best.'] : e.name === 'NotAllowedError' ? ['The camera isn’t available yet', N ? 'Turn on Camera for Darts in your phone’s settings, then try again.' : 'If you’ve just allowed it, press Try again. If you’re inside the Claude app, open this page in Chrome instead, because the app can’t share your camera.'] : e.name === 'NotFoundError' ? ['No camera found', 'Plug in a webcam, or open this on a phone, tablet or laptop.'] : ['The camera stopped', 'Another app may be using it. Close it and try again.'];
+  mode('page', `<h2>${t[0]}</h2><p>${t[1]}</p><p class="note" id="err"></p><button class="go" id="re">Try again</button>${N && e.name === 'NotAllowedError' ? '<button class="alt" id="set">Open settings</button>' : ''}<button class="alt" id="fin">Play by touch or mouse</button>`);
+  if (at === 'tracker') $('#err').textContent = 'Details: ' + String(e.message || e).slice(0, 160); $('#re').onclick = () => start(); $('#fin').onclick = byFinger; if ($('#set')) $('#set').onclick = () => N.settings();
+}
+async function menu() {
+  if (G.mode !== 'play') return; hand.drop(); G.busyMenu = G.wait; const cams = !G.finger && tracker ? await tracker.cameras() : [], tr = tracker && !G.finger;
+  mode('page', `<h2>Menu</h2><button class="go" id="back">Carry on</button>${G.finger ? '' : pick('speed', 'Aim moves', G.opt.speed, [['slow', 'Slow'], ['normal', 'Normal'], ['quick', 'Quick']]) + pick('forgive', 'Throw strength matters', G.opt.forgive, [['easy', 'A little'], ['normal', 'Normal'], ['real', 'A lot']]) + pick('feel', 'Letting go', G.opt.feel, [['light', 'Light'], ['normal', 'Normal'], ['firm', 'Firm']])}${pick('crd', 'Crowd', G.opt.crowd, [['on', 'Party'], ['quiet', 'Quiet'], ['off', 'Off']])}${pick('clr', 'Caller', G.opt.caller ? 'on' : 'off', [['on', 'On'], ['off', 'Off']])}${pick('snd', 'All sound', G.opt.sound ? 'on' : 'off', [['on', 'On'], ['off', 'Off']])}${cams.length > 1 ? '<label class="row"><span>Camera</span><br><select id="cams"></select></label>' : ''}<button class="alt" id="new">New game</button>${G.finger ? '' : '<button class="alt" id="warm">Redo the warm-up</button>'}<button class="alt" id="quit">Main screen</button><p class="note" id="info"></p>`);
+  for (const k of ['speed', 'forgive', 'feel']) onPick(k, v => { G.opt[k] = v; store.set('opt', G.opt); }); const set = (k, v) => { G.opt[k] = v; store.set('opt', G.opt); tune(); crowd.hum(0.6, 0.3); }; onPick('snd', v => set('sound', v === 'on')); onPick('crd', v => set('crowd', v)); onPick('clr', v => { set('caller', v === 'on'); if (v === 'on') caller.say('ok1'); });
+  if (cams.length > 1) { const s = $('#cams'); cams.forEach((c, i) => { const o = new Option(c.label || 'Camera ' + (i + 1), c.deviceId); o.selected = c.deviceId === tracker.id; s.add(o); }); s.onchange = () => { store.set('cam', s.value); start(s.value); }; }
+  if (tr) $('#info').textContent = `Checking your hand ${Math.round(tracker.fps)} times a second with the ${tracker.model === 'full' ? 'precise' : 'quick'} tracker, from a ${tracker.video.videoWidth} × ${tracker.video.videoHeight} picture.`;
+  $('#back').onclick = resume; $('#new').onclick = () => { resume(); G.warm = null; begin(); }; $('#quit').onclick = home; if ($('#warm')) $('#warm').onclick = () => { G.par = null; store.set('par', null); play(); };
+}
+function resume() { const o = hand; newHand(); hand.state = o.state === 'away' ? 'away' : 'open'; mode('play'); chalk(); hint(); }
+function full() { try { if (!N && document.fullscreenEnabled && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch { /* not allowed here */ } }
+$('#gear').onclick = menu;
+addEventListener('keydown', e => { if (e.key === 'Escape' && G.mode === 'play') menu(); });
+
+/* ---------- touch and mouse ---------- */
+let drag = null;
+view.addEventListener('pointerdown', e => { if (G.mode !== 'play' || !G.finger || G.wait) return; if (G.again) return begin(); wake(); drag = { x: e.clientX, y: e.clientY, h: [{ t: e.timeStamp, y: e.clientY, ax: 0, ay: 0 }] }; try { view.setPointerCapture(e.pointerId); } catch { /* fine */ } hand.state = 'held'; hand.aim = { x: 0, y: 0 }; hand.push = 0; sfx.grab(); hideCall(); hint(); });
+view.addEventListener('pointermove', e => {
+  if (!drag) return; const k = scene.see.h / innerHeight * 1.1, h = drag.h, l = h[h.length - 1], dt = Math.max(1, e.timeStamp - l.t), v = Math.hypot(e.clientX - drag.x, e.clientY - drag.y) / dt / innerHeight * 1000, f = v > 1.1 ? 0 : 1;
+  hand.aim.x = clamp(hand.aim.x + (e.clientX - drag.x) * k * f, -0.28, 0.28); hand.aim.y = clamp(hand.aim.y - (e.clientY - drag.y) * k * f, -0.28, 0.28); drag.x = e.clientX; drag.y = e.clientY; h.push({ t: e.timeStamp, y: e.clientY, ax: hand.aim.x, ay: hand.aim.y }); while (h.length > 2 && e.timeStamp - h[0].t > 400) h.shift();
+});
+const lift = e => {
+  if (!drag) return; const h = drag.h, up = o => (o.y - e.clientY) / Math.max(16, e.timeStamp - o.t) / innerHeight * 1000, a = h.filter(o => e.timeStamp - o.t < 260).reduce((p, o) => up(o) > up(p) ? o : p, h[h.length - 1]), v = up(a), w = h.filter((o, i) => o.t <= a.t && (!i || (h[i - 1].y - o.y) / Math.max(1, o.t - h[i - 1].t) / innerHeight * 1000 < 0.35)).pop() || h[0]; drag = null; hand.state = 'open';
+  if (e.type === 'pointercancel' || v < 0.35) return say(['No throw there', 'Flick upwards as you let go'], 1500); const r = { x: w.ax, y: w.ay, speed: par() * clamp(v / 2.2, 0.65, 1.5) }; loose(r); settle(r);
+};
+view.addEventListener('pointerup', lift); view.addEventListener('pointercancel', lift);
+
+/* ---------- the caller himself ---------- */
+const mc = $('#mc'); let pose = -1, seenAt = -1e9;
+/** He pops up while he talks, mouth moving with his voice, and gets out of the way when you pick up a dart. */
+function emcee(now, held) {
+  const on = caller.talking && G.mode === 'play', l = caller.level(); if (on) seenAt = now; const show = G.mode === 'play' && now - seenAt < 700 && !(held && !G.big), n = show ? 'on' + (G.big ? ' big' : '') : G.big ? 'big' : ''; if (mc.className !== n) mc.className = n; if (!show) return;
+  const beat = Math.floor(now / 260) % 2, f = G.big ? (l > 0.12 ? (beat ? 4 : 6) : 5) : G.sulk && l < 0.3 ? 7 : l > 0.42 ? 2 : l > 0.14 ? 1 : on ? 3 : 0; if (f !== pose) { pose = f; mc.style.backgroundPosition = `${f / 7 * 100}% 0`; }
+}
+
+/* ---------- every picture ---------- */
+let was = 0;
+function tick(now) {
+  requestAnimationFrame(tick); if (G.hold) return; const dt = (now - was) / 1000; was = now; const held = !!hand && hand.state === 'held' && G.mode === 'play';
+  if (held !== G.was) { G.was = held; if (G.mode === 'play') crowd.hum(held ? 0.28 : 1, held ? 0.6 : 0.25); }
+  body.classList.toggle('held', held); emcee(now, held); if (G.mode === 'play' && !held && !G.wait && !G.again && !G.warm) { G.nudge = (G.nudge || 0) + dt; if (G.nudge > 16) { G.nudge = -40; caller.say(caller.pick('wait1', 'wait2', 'wait3')); } } scene.frame({ dt, held, push: held ? hand.push : 0, near: hand && !G.wait ? hand.near : 0, aim: held ? hand.aim : hand && hand.state === 'after' ? hand.aim : { x: 0, y: 0 }, close: G.close, wild: G.kick || (held || G.mode !== 'play' ? 0 : 0.42) }); G.kick = 0;
+  if (G.mode === 'play') { hint(); if (!G.finger) drawPip(now); }
+}
+addEventListener('resize', () => scene.resize());
+window.DT = {
+  G, scene, caller, crowd, throwAt(x, y) { const r = { x, y, speed: par(), far: 0 }; tension(); loose(r); settle(r); }, get hand() { return hand; }, get tracker() { return tracker; }, tick,
+  insets(t, b) { document.documentElement.style.setProperty('--top', t + 'px'); document.documentElement.style.setProperty('--bot', b + 'px'); },
+  onPause() { sound.pause(true); if (tracker && tracker.stream) { G.back = G.mode === 'play'; tracker.stop(); if (G.back) home(); } }, onResume() { sound.pause(false); }, back() { if (G.mode === 'play') { menu(); return true; } if ($('#back')) { resume(); return true; } if (G.mode === 'load' || $('#re')) { home(); return true; } return false; },
+};
+document.addEventListener('visibilitychange', () => { sound.pause(document.hidden); if (document.hidden && !N) DT.onPause(); });
+(async () => {
+  try { await Promise.all([scene.load(), document.fonts.load('700 40px "Cabin Sketch"'), document.fonts.load('700 40px "Barlow Condensed"')]); scene.write({ label: 'Darts', big: '180', small: 'is the target', visit: ['T20', 'T20', 'T20'], sum: 180 }); requestAnimationFrame(tick); home(); if (N) N.ready(); }
+  catch (e) { $('#sheet').innerHTML = '<h1>Darts</h1><p>The board didn’t load. Check your connection and reload.</p>'; console.error(e); }
+})();

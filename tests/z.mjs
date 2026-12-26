@@ -1,0 +1,2 @@
+import fs from 'fs'; import { measure } from '../www/js/hand.js';
+for (const k of ['near_full', 'far_full', 'far_lite']) { const d = JSON.parse(fs.readFileSync(`/tmp/t/${k}.json`)); console.log(k); for (let i = 114 + 40; i < 114 + 114 + 8; i += (i > 208 && i < 226 ? 1 : 7)) { const h = d[i].hand; if (!h) { console.log(i, '-'); continue; } const m = measure(h, 1280, 720); process.stdout.write(`${((d[i].t / 1000) % 3.8).toFixed(2)}s c${m.closed.toFixed(2)} z${m.z.toFixed(2)} | `); } console.log(); }
