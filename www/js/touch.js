@@ -1,13 +1,13 @@
 // Throwing by touch or mouse. Slow movement aims. A long, quick slide up the screen throws, and the aim is
 // whatever it was when that slide began. No screen code here, so it can be tested with made-up fingers.
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-export const REACH = 0.24;   // how far a throwing slide has to go, as a share of the screen's height
+export const REACH = 0.15;   // how far a throwing slide has to go, as a share of the screen's height
 
 export class Slide {
   /** h: the screen's height in pixels. aim: where the last try was pointing, if there was one. k: metres on the board per pixel. */
   constructor(t, x, y, h, k, aim = { x: 0, y: 0 }) { this.h = h; this.k = k; this.aim = { ...aim }; this.p = [{ t, x, y, ax: aim.x, ay: aim.y }]; this.go = null; }
   /** Less is asked for when the finger is already near the top and has nowhere to go. */
-  get need() { return this.go ? clamp(this.go.y / this.h * 0.7, 0.1, REACH) * this.h : REACH * this.h; }
+  get need() { return this.go ? clamp(this.go.y / this.h * 0.7, 0.08, REACH) * this.h : REACH * this.h; }
   /** 0 before the slide starts, 1 when it has gone far enough. */
   get far() { return this.go ? clamp((this.go.y - this.go.top) / this.need, 0, 1) : 0; }
   move(t, x, y) {

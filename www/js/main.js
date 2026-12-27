@@ -109,7 +109,7 @@ function put(a, b) { const h = $('#hint'); if (!a) return h.classList.remove('on
 function say(p, ms) { sayUntil = performance.now() + ms; put(...p); }
 function hint() {
   const now = performance.now(); if (G.mode !== 'play') return; if (G.wait) { sayUntil = 0; return put(''); } if (now < sayUntil) return;
-  if (G.finger) return hand.state === 'held' ? put('Slide up to throw', G.throws < 6 ? 'A long, quick slide, then let go' : '') : put(duo() && !G.again ? NAMES[G.who] + ': press and hold' : 'Press and hold', G.again ? 'to play again' : 'then slide to aim');
+  if (G.finger) return hand.state === 'held' ? put('Slide up to throw', G.throws < 6 ? 'A quick slide, then let go' : '') : put(duo() && !G.again ? NAMES[G.who] + ': press and hold' : 'Press and hold', G.again ? 'to play again' : 'then slide to aim');
   if (hand.state === 'held') return G.throws < 4 || G.warm ? put('Throw!', 'Hand back, then forward, and open your fingers') : put('');
   const me = duo() ? NAMES[G.who] + ': ' : '', low = t => me ? me + t[0].toLowerCase() + t.slice(1) : t;
   if (now - G.look > 700) return put(low('Raise your throwing hand'), now - G.look > 7000 ? 'More light helps, and so does a plain background' : 'Looking for you');
@@ -188,7 +188,7 @@ view.addEventListener('pointerdown', e => {
 view.addEventListener('pointermove', e => { if (drag) { drag.move(e.timeStamp, e.clientX, e.clientY); hand.aim = drag.aim; } });
 const lift = e => {
   if (!drag) return; const d = drag, o = e.type === 'pointercancel' ? { why: 'still' } : d.end(e.timeStamp); drag = null; hand.state = 'open';
-  if (o.why) { kept = d.aim; return say(o.why === 'short' ? ['Slide further', 'A long, quick slide up the screen, then let go'] : ['No throw there', 'Slide quickly up the screen, then let go'], 2200); }
+  if (o.why) { kept = d.aim; return say(o.why === 'short' ? ['Slide further', 'A quick slide up the screen, then let go'] : ['No throw there', 'Slide quickly up the screen, then let go'], 2200); }
   const r = { x: d.aim.x, y: d.aim.y, speed: par() * clamp((o.speed / 2.2) ** 0.7, 0.7, 1.4) }; loose(r); settle(r);
 };
 view.addEventListener('pointerup', lift); view.addEventListener('pointercancel', lift);

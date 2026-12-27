@@ -11,12 +11,13 @@ const many = (n, f) => { let k = 0, w = 0; for (let i = 0; i < n; i++) { const r
 for (const hz of [60, 120]) {
   let [k, w] = many(200, () => finger(0.75, [[0.03, -0.06, 700], [0, 0, 200], [0, -0.35, 220, 1]], { hz })); ok(`${hz}: a long quick slide throws`, k === 1, k); ok(`${hz}: and goes where it was aimed`, w < 0.012, w.toFixed(4) + ' m off at worst');
   [k, w] = many(200, () => finger(0.75, [[0.03, -0.06, 700], [0.05, -0.32, 260, 1]], { hz })); ok(`${hz}: straight from aiming, a bit crooked`, k === 1 && w < 0.014, `${k} ${w.toFixed(4)}`);
-  [k] = many(200, () => finger(0.75, [[0, 0, 200], [0, -0.12, 90, 1]], { hz })); ok(`${hz}: the old short flick no longer throws`, k === 0, k);
+  [k] = many(200, () => finger(0.75, [[0, 0, 200], [0, -0.09, 80, 1]], { hz })); ok(`${hz}: the old short flick no longer throws`, k === 0, k);
+  [k, w] = many(200, () => finger(0.75, [[0.03, -0.06, 700], [0, 0, 200], [0, -0.19, 150, 1]], { hz })); ok(`${hz}: a medium slide throws where it was aimed`, k === 1 && w < 0.012, `${k} ${w.toFixed(4)}`);
   [k] = many(200, () => finger(0.75, [[0.02, -0.25, 1600]], { hz })); ok(`${hz}: slow aiming a long way doesn't throw`, k === 0, k);
   [k] = many(200, () => finger(0.8, [[0, -0.3, 230, 1], [0, 0.12, 200]], { hz })); ok(`${hz}: sliding back down calls it off`, k === 0, k);
   [k] = many(200, () => finger(0.8, [[0, -0.35, 240, 1]], { hz, hold: 200 })); ok(`${hz}: lifting a moment late still counts`, k === 1, k);
   [k] = many(200, () => finger(0.8, [[0, -0.35, 240, 1]], { hz, hold: 900 })); ok(`${hz}: stopping and waiting doesn't`, k === 0, k);
   [k] = many(200, () => finger(0.2, [[0, 0, 200], [0, -0.17, 170, 1]], { hz })); ok(`${hz}: near the top, a shorter slide is enough`, k === 1, k);
 }
-const a = finger(0.75, [[0.05, -0.05, 500], [0, -0.1, 90, 1]]), b = finger(0.75, [[0, 0, 100], [0, -0.35, 220, 1]], { aim: a.aim }); ok('a slide that is too short keeps your aim for the next try', a.why === 'short' && Math.hypot(b.aim.x - a.aim.x, b.aim.y - a.aim.y) < 0.012);
+const a = finger(0.75, [[0.05, -0.05, 500], [0, -0.09, 80, 1]]), b = finger(0.75, [[0, 0, 100], [0, -0.35, 220, 1]], { aim: a.aim }); ok('a slide that is too short keeps your aim for the next try', a.why === 'short' && Math.hypot(b.aim.x - a.aim.x, b.aim.y - a.aim.y) < 0.012);
 const sp = [150, 220, 320].map(ms => finger(0.8, [[0, 0, 100], [0, -0.35, ms, 1]]).speed.toFixed(2)); console.log('speeds', sp.join(' '), 'reach', REACH); process.exit(bad ? 1 : 0);
