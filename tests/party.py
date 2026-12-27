@@ -27,6 +27,6 @@ if len(sys.argv)<2 or 'game' in sys.argv:
         pg.wait_for_function("DT.G.match.visit.length==0||DT.G.match.over",timeout=60000)
     visit((20,3),(20,3),(20,3)); ok('321 left',E("DT.G.match.left")==321); visit((20,3),(19,3),(8,1)); print(E("DT.G.match.left")); visit((20,1),(5,1),(1,1)); print(E("DT.G.match.left")); visit((20,3),(20,1),(0,50)); L=E("DT.G.match.left"); print('left',L,E("DT.G.match.out")); time.sleep(4)
     E("()=>{DT.G.match.left=DT.G.match.start=40}"); dart(20,2); pg.wait_for_function("DT.G.match.over",timeout=20000); time.sleep(1.5); pg.screenshot(path='/tmp/t/won.png'); time.sleep(9); ok('won and ready',E("DT.G.again&&!DT.G.wait"))
-    r=E("(async()=>{const o={};for(const w of [0,1]){const t=performance.now();await DT.caller.say('r206',w);o[w]=Math.round(performance.now()-t)}return o})()"); print('206 for one and two, ms',r); ok('player two line plays',3000<r['1']<6000)
+    r=E("(async()=>{const o={};for(const w of [0,1]){const t=performance.now();await DT.caller.say('r121',w);o[w]=Math.round(performance.now()-t)}return o})()"); print('121 for one and two, ms',r); ok('player two line plays',3000<r['1']<6000)
     for l in E("LOG"): print(*l)
     print(pg.errs[:4],pg.out); b.close()

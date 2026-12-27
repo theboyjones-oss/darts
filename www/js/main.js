@@ -80,8 +80,8 @@ async function visit(r) {
   if (r.won) { G.wait = 0; return ready(); }
   hideCall(); scene.clearDarts(); m.next(); if (duo()) turn(1 - G.who); chalk(); G.wait = 0; ready(); needs();
 }
-/** "Player one, you require 121", every time, from 501 down. */
-function needs() { const m = G.match; if (m.down) later(350, () => { if (hand.state !== 'held' && !G.wait) caller.say('r' + m.left, G.who); }); }
+/** "Player one, you require 121", but only when it can be finished with these three darts. */
+function needs() { const m = G.match; if (m.down && m.out) later(350, () => { if (hand.state !== 'held' && !G.wait) caller.say('r' + m.left, G.who); }); }
 const later = (ms, f) => { const id = G.run; setTimeout(() => { if (G.run === id) f(); }, ms); };
 const buzz = k => { if (N) N.haptic(k); };
 
