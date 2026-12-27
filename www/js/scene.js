@@ -85,15 +85,19 @@ export class Scene {
     this.narrow = !this.tall && !A.g.visible; if (this.last) this.write(this.last);
   }
 
-  /** Chalks the score on the slates. d: { big, label, small, visit: ['T20', ...], sum } */
+  /** Chalks the score on the slates. d: { big, label, small, visit: ['T20', ...], sum }, or for two players duo: [{ name, left, wins, on }] in place of big and label. */
   write(d) {
     this.last = d; const [A, B] = this.slates;
     const chalk = (o, draw) => { const [w, h] = o.size, k = 1900, W = Math.round(w * k), H = Math.round(h * k); if (o.chalk.material.map) o.chalk.material.map.dispose(); o.chalk.material.map = canvas(W, H, c => { c.fillStyle = '#f3efe2'; c.textBaseline = 'middle'; draw(c, W, H); c.globalCompositeOperation = 'destination-out'; for (let i = 0; i < W * H / 420; i++) { c.globalAlpha = Math.random() * 0.75; c.fillRect(Math.random() * W, Math.random() * H, 1 + Math.random() * 4, 1 + Math.random() * 2.4); } }); o.chalk.material.needsUpdate = true; };
     const F = (c, s, t, x, y, al, max) => { c.font = `700 ${s}px "Cabin Sketch", sans-serif`; c.textAlign = al; const w = c.measureText(t).width; if (max && w > max) c.font = `700 ${s * max / w}px "Cabin Sketch", sans-serif`; c.fillText(t, x, y); };
     const list = (c, x, y, gap, s, al, W) => { for (let i = 0; i < 3; i++) { const v = d.visit[i]; if (v) F(c, s, v, x, y + gap * i, al, W); else { c.save(); c.globalAlpha = 0.28; F(c, s * 0.8, '–', x, y + gap * i, al); c.restore(); } } };
+    // Two players: both scores, bright for whoever is throwing, with a tally mark for each game won
+    const side = (c, p, x, y, w, name, score, gap) => { c.save(); c.globalAlpha = p.on ? 1 : 0.42; F(c, name, p.name, x, y, 'center', w); F(c, score, p.left, x, y + gap, 'center', w); if (p.on) c.fillRect(x - w * 0.36, y + name * 0.62, w * 0.72, 4); for (let i = 0; i < Math.min(p.wins, 7); i++) c.fillRect(x + (i - (Math.min(p.wins, 7) - 1) / 2) * name * 0.36 - 2, y + gap + score * 0.5, 5, name * 0.5); c.restore(); };
+    if (d.duo && this.tall) return chalk(A, (c, W, H) => { c.fillRect(W * 0.7, H * 0.12, 3, H * 0.76); d.duo.forEach((p, i) => side(c, p, W * (0.18 + i * 0.34), H * 0.17, W * 0.3, H * 0.15, H * 0.42, H * 0.34)); F(c, H * 0.12, d.small, W * 0.35, H * 0.92, 'center', W * 0.6); list(c, W * 0.85, H * 0.22, H * 0.29, H * 0.25, 'center', W * 0.26); });
     if (this.tall) chalk(A, (c, W, H) => { c.fillRect(W * 0.62, H * 0.12, 3, H * 0.76); F(c, H * 0.15, d.label, W * 0.31, H * 0.14, 'center', W * 0.56); F(c, H * 0.62, d.big, W * 0.31, H * 0.53, 'center', W * 0.56); F(c, H * 0.13, d.small, W * 0.31, H * 0.9, 'center', W * 0.56); list(c, W * 0.81, H * 0.22, H * 0.29, H * 0.27, 'center', W * 0.32); });
     else {
-      chalk(A, (c, W, H) => { F(c, W * 0.17, d.label, W / 2, H * 0.12, 'center', W * 0.94); c.fillRect(W * 0.12, H * 0.2, W * 0.76, 3); F(c, W * 0.56, d.big, W / 2, H * 0.47, 'center', W * 0.94); F(c, W * 0.12, d.small, W / 2, H * 0.86, 'center', W * 0.94); });
+      if (d.duo) chalk(A, (c, W, H) => { d.duo.forEach((p, i) => side(c, p, W / 2, H * (0.095 + i * 0.44), W * 0.92, W * 0.17, W * 0.5, H * 0.2)); F(c, W * 0.12, d.small, W / 2, H * 0.93, 'center', W * 0.94); });
+      else chalk(A, (c, W, H) => { F(c, W * 0.17, d.label, W / 2, H * 0.12, 'center', W * 0.94); c.fillRect(W * 0.12, H * 0.2, W * 0.76, 3); F(c, W * 0.56, d.big, W / 2, H * 0.47, 'center', W * 0.94); F(c, W * 0.12, d.small, W / 2, H * 0.86, 'center', W * 0.94); });
       chalk(B, (c, W, H) => { F(c, W * 0.17, 'This throw', W / 2, H * 0.12, 'center', W * 0.94); c.fillRect(W * 0.12, H * 0.2, W * 0.76, 3); list(c, W / 2, H * 0.32, H * 0.175, W * 0.25, 'center', W * 0.9); c.fillRect(W * 0.12, H * 0.77, W * 0.76, 3); F(c, W * 0.24, String(d.sum), W / 2, H * 0.88, 'center', W * 0.9); });
     }
   }

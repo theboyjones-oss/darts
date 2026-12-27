@@ -10,7 +10,7 @@ const store = {
   get(k, d) { try { const v = N ? N.load(k) : localStorage.getItem('darts_' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { const s = JSON.stringify(v); N ? N.save(k, s) : localStorage.setItem('darts_' + k, s); } catch { /* private mode */ } },
 };
-const G = { mode: 'load', finger: false, kind: store.get('kind', 'free'), opt: { speed: 'normal', forgive: 'normal', feel: 'normal', sound: true, crowd: 'on', caller: true, double: true, ...store.get('opt', {}) }, par: store.get('par', null), shape: store.get('shape', 0), warm: null, match: null, wait: 0, close: false, best: store.get('best', {}), miss: 0, look: 0, throws: 0 };
+const G = { mode: 'load', finger: false, kind: store.get('kind', 'free'), two: store.get('two', false), who: 0, first: 1, wins: [0, 0], sides: [], opt: { speed: 'normal', forgive: 'normal', feel: 'normal', sound: true, crowd: 'on', caller: true, double: true, ...store.get('opt', {}) }, par: store.get('par', null), shape: store.get('shape', 0), warm: null, match: null, wait: 0, close: false, best: store.get('best', {}), miss: 0, look: 0, throws: 0 };
 const tune = () => { sound.on = G.opt.sound; sound.crowd = G.opt.crowd; sound.caller = G.opt.caller; scene.crowd = G.opt.crowd !== 'off'; };
 const scene = new Scene(view); tune(); let tracker = null, hand = null;
 
@@ -21,21 +21,27 @@ function newHand() {
     loose(r) { if (G.mode === 'play') loose(r); },
     settle(r) { if (G.mode === 'play') settle(r); },
     slack(why) { if (G.mode === 'play') say({ still: ['No throw there', 'Swing your hand forward as you let go'], lost: ['Lost sight of your hand', 'Hold it up again'], down: ['Dart put away', 'Raise your hand for another'] }[why], 1900); },
-    learn(k) { G.shape = k; store.set('shape', k); },
-  }, { ...G.opt, shape: G.shape });
+    learn(k) { if (G.who) return void (G.guest.shape = k); G.shape = k; store.set('shape', k); },
+  }, { ...G.opt, shape: G.who ? G.guest.shape : G.shape });
 }
 function onFrame(m, t) { if (G.mode !== 'play' || G.finger) return; if (m) G.look = performance.now(); hand.busy = !!G.wait; hand.feed(m, t); tracker.find.keep = hand.state === 'held' || hand.state === 'after'; }
 
-const par = () => G.par || PAR;
+/* ---------- one player or two ---------- */
+const NAMES = ['Player one', 'Player two'], duo = () => G.two && G.kind !== 'free';
+const fresh = () => { G.guest = { par: null, shape: 0, first: [] }; G.wins = [0, 0]; G.first = 1; G.who = 0; }; fresh();
+/** Player two's strength is learnt from their first three throws, which can't go high or low because of it. */
+const learning = () => !!G.who && !G.guest.par;
+const par = () => G.who ? G.guest.par || G.par || PAR : G.par || PAR;
+function turn(who) { G.who = who; G.match = G.sides[who]; if (hand) hand.shape = who ? G.guest.shape : G.shape; }
 /** Where a throw lands: where you aimed, higher if it was harder than usual and lower if softer. */
-function landing(r) { const ratio = r.speed / par(); return { x: r.x, y: r.y + (G.warm ? 0 : drift(ratio, G.finger ? 'easy' : G.opt.forgive, G.finger ? 0 : r.far)), ratio }; }
+function landing(r) { const ratio = r.speed / par(); return { x: r.x, y: r.y + (G.warm || learning() ? 0 : drift(ratio, G.finger ? 'easy' : G.opt.forgive, G.finger ? 0 : r.far)), ratio }; }
 function loose(r) {
   sfx.loose(); buzz(1); G.wait = 1; G.close = true; hint(); const at = landing(r); G.strength = at.ratio;
   scene.throw(at, clamp(0.44 / Math.max(0.5, at.ratio) ** 0.6, 0.3, 0.62), landed);
 }
 function settle(r) {
   const at = landing(r); G.strength = at.ratio; G.off = at.y - r.y; scene.steer(at);
-  if (G.finger) return; if (G.warm) { G.warm.push(r.speed); } else { G.par = clamp(par() + (clamp(r.speed, par() * 0.6, par() * 1.5) - par()) * 0.06, 0.9, 7); store.set('par', G.par); }
+  if (G.finger) return; if (G.warm) { G.warm.push(r.speed); } else if (learning()) { G.guest.first.push(r.speed); if (G.guest.first.length === 3) G.guest.par = clamp(median(G.guest.first), 0.9, 7); } else if (G.who) { G.guest.par = clamp(par() + (clamp(r.speed, par() * 0.6, par() * 1.5) - par()) * 0.06, 0.9, 7); } else { G.par = clamp(par() + (clamp(r.speed, par() * 0.6, par() * 1.5) - par()) * 0.06, 0.9, 7); store.set('par', G.par); }
 }
 /** The room holds its breath when the third dart could make a huge score, or this dart could win. */
 function tension() { crowd.settle(0.5); const m = G.match, o = !G.warm && m.out; if (!G.warm && ((m.visit.length === 2 && m.sum >= 100) || (o && o.length === 1))) G.tense = crowd.play('ooh', 0.75, 0.25, 1); }
@@ -59,7 +65,7 @@ function landed(d) {
 async function visit(r) {
   const run = G.run, live = () => G.run === run, m = G.match, k = m.kind, key = m.down ? k + (m.double ? 'd' : '') : k, b = G.best[key] || 0, s = r.sum; let lines, least = 1500; G.close = false;
   if (r.won) {
-    if (!b || m.darts < b) { G.best[key] = m.darts; store.set('best', G.best); } if (!party()) sfx.win(); crowd.play('roar'); scene.rain(); G.kick = 2; call('Game shot!', `${k} in ${m.darts} darts`, true, true); scene.cheer(5.2, 2, true); G.big = true; lines = [m.down ? 'win1' : 'match']; least = 4600;
+    if (!b || m.darts < b) { G.best[key] = m.darts; store.set('best', G.best); } if (!party()) sfx.win(); crowd.play('roar'); scene.rain(); G.kick = 2; if (duo()) G.wins[G.who]++; call('Game shot!', duo() ? `${NAMES[G.who]} wins in ${m.darts} darts` : `${k} in ${m.darts} darts`, true, true); chalk(); scene.cheer(5.2, 2, true); G.big = true; lines = ['win' + (G.who + 1)]; least = 4600;
   } else if (r.bust) { if (!party()) sfx.bust(); crowd.play('aww'); call('Bust', `Back to ${m.left}`); lines = ['bust']; } else {
     if (!m.down && s > b) { G.best[key] = s; store.set('best', G.best); } if (!party()) sfx.visit(s);
     call(String(s), s === 180 ? 'One hundred and eighty!' : 'from three darts', s >= 60, s >= 100);
@@ -72,24 +78,25 @@ async function visit(r) {
   await Promise.all([caller.say(lines), sleep(least)]); if (!live()) return; G.big = G.sulk = false; scene.cut = 0;
   if (r.won || s >= 100) G.tune = crowd.play('sing', 0.5, 0, 1);
   if (r.won) { G.wait = 0; return ready(); }
-  hideCall(); scene.clearDarts(); m.next(); chalk(); G.wait = 0; ready(); needs();
+  hideCall(); scene.clearDarts(); m.next(); if (duo()) turn(1 - G.who); chalk(); G.wait = 0; ready(); needs();
 }
 /** "Player one, you require 121", every time, from 501 down. */
-function needs() { const m = G.match; if (m.down) later(350, () => { if (hand.state !== 'held' && !G.wait) caller.say('r' + m.left); }); }
+function needs() { const m = G.match; if (m.down) later(350, () => { if (hand.state !== 'held' && !G.wait) caller.say('r' + m.left, G.who); }); }
 const later = (ms, f) => { const id = G.run; setTimeout(() => { if (G.run === id) f(); }, ms); };
 const buzz = k => { if (N) N.haptic(k); };
 
 function chalk() {
   const m = G.match, names = m ? m.visit.map(h => h.short) : [];
   if (G.warm) return scene.write({ label: 'Warm-up', big: String(G.warm.length), small: 'of 3 throws', visit: [], sum: '' });
+  if (duo()) { const o = m.out; return scene.write({ duo: G.sides.map((q, i) => ({ name: 'Player ' + (i + 1), left: String(q.left), wins: G.wins[i], on: i === G.who })), small: o ? o.join('  ') : '', visit: names, sum: m.sum }); }
   if (m.down) { const o = m.out; return scene.write({ label: 'To go', big: String(m.left), small: o ? o.join('  ') : m.darts === 1 ? '1 dart' : `${m.darts} darts`, visit: names, sum: m.sum }); }
   scene.write({ label: 'Total', big: String(m.total + (m.visit.length < 3 ? m.sum : 0)), small: `Best three: ${G.best.free || 0}`, visit: names, sum: m.sum });
 }
 function ready() { scene.ready(true); G.again = G.match && G.match.over; hint(); }
 function again() { hand.drop(true); begin(); }
-function begin() { G.run = (G.run || 0) + 1; G.wait = 0; G.close = false; G.again = false; G.match = new Match(G.kind, G.opt.double); G.big = G.sulk = false; scene.cut = 0; crowd.settle(1.2); caller.hush(); scene.clearDarts(); hideCall(); chalk(); ready(); welcome(); }
+function begin() { G.run = (G.run || 0) + 1; G.wait = 0; G.close = false; G.again = false; G.sides = [0, 1].map(() => new Match(G.kind, G.opt.double)); G.first = duo() && !G.warm ? 1 - G.first : 0; turn(G.first); G.big = G.sulk = false; scene.cut = 0; crowd.settle(1.2); caller.hush(); scene.clearDarts(); hideCall(); chalk(); ready(); welcome(); }
 /** He opens every game, as soon as the sounds are in. */
-async function welcome() { const run = G.run; await loadSounds(); await sleep(250); if (G.run !== run || G.mode !== 'play') return; crowd.hum(1); if (hand.state !== 'held' && !G.throwing) { crowd.play(['cheer1', 'cheer2', 'cheer3'], 0.7); G.kick = 2; caller.say(G.warm || !G.match.down ? 'on' : 'first1'); } }
+async function welcome() { const run = G.run; await loadSounds(); await sleep(250); if (G.run !== run || G.mode !== 'play') return; crowd.hum(1); if (hand.state !== 'held' && !G.throwing) { crowd.play(['cheer1', 'cheer2', 'cheer3'], 0.7); G.kick = 2; caller.say(G.warm || !G.match.down ? 'on' : 'first' + (G.who + 1)); } }
 
 /* ---------- words on screen ---------- */
 let sayUntil = 0;
@@ -97,10 +104,11 @@ function put(a, b) { const h = $('#hint'); if (!a) return h.classList.remove('on
 function say(p, ms) { sayUntil = performance.now() + ms; put(...p); }
 function hint() {
   const now = performance.now(); if (G.mode !== 'play') return; if (G.wait) { sayUntil = 0; return put(''); } if (now < sayUntil) return;
-  if (G.finger) return hand.state === 'held' ? put('Flick up and let go', '') : put('Press and hold', G.again ? 'to play again' : 'then slide to aim');
+  if (G.finger) return hand.state === 'held' ? put('Flick up and let go', '') : put(duo() && !G.again ? NAMES[G.who] + ': press and hold' : 'Press and hold', G.again ? 'to play again' : 'then slide to aim');
   if (hand.state === 'held') return G.throws < 4 || G.warm ? put('Throw!', 'Hand back, then forward, and open your fingers') : put('');
-  if (now - G.look > 700) return put('Raise your throwing hand', now - G.look > 7000 ? 'More light helps, and so does a plain background' : 'Looking for you');
-  put(G.again ? 'Pinch to play again' : 'Pinch to pick up a dart', G.throws < 6 ? 'Finger and thumb together, hand up' : '');
+  const me = duo() ? NAMES[G.who] + ': ' : '', low = t => me ? me + t[0].toLowerCase() + t.slice(1) : t;
+  if (now - G.look > 700) return put(low('Raise your throwing hand'), now - G.look > 7000 ? 'More light helps, and so does a plain background' : 'Looking for you');
+  put(G.again ? 'Pinch to play again' : low('Pinch to pick up a dart'), G.throws < 6 ? 'Finger and thumb together, hand up' : '');
 }
 let callT = 0;
 function call(a, b, big, stay) { const c = $('#call'); clearTimeout(callT); c.className = ''; c.children[0].textContent = a; c.children[1].textContent = b || ''; void c.offsetWidth; c.className = (stay ? 'stay' : 'on') + (big ? ' big' : ''); }
@@ -132,10 +140,10 @@ const STEPS = `<ol class="steps">
 
 function home() {
   G.run = (G.run || 0) + 1; crowd.stop(); caller.hush(); scene.cut = 0; if (tracker) tracker.stop(); G.finger = false; scene.clearDarts(); scene.ready(false); scene.slatesOn(false); hideCall(); G.wait = 0; G.close = false; G.warm = null;
-  mode('page', `<h1>Darts</h1><p>Throw with your real hand. The camera does the rest.</p>${STEPS}${pick('kind', 'Game', G.kind, [['free', 'Practice'], ['301', '301'], ['501', '501']])}<div id="how">${pick('dbl', 'Finish on', G.opt.double ? 'y' : 'n', [['y', 'A double'], ['n', 'Any number']])}</div><button class="go" id="go">Start</button><button class="alt" id="fin">Play by touch or mouse</button><p class="note">Stand the screen at about head height, 1 to 3 metres away. The camera picture never leaves this device.</p>`);
-  const how = () => { $('#how').hidden = G.kind === 'free'; }; how(); onPick('kind', v => { G.kind = v; store.set('kind', v); how(); }); onPick('dbl', v => { G.opt.double = v === 'y'; store.set('opt', G.opt); }); $('#go').onclick = start; $('#fin').onclick = byFinger;
+  mode('page', `<h1>Darts</h1><p>Throw with your real hand. The camera does the rest.</p>${STEPS}<div class="opts">${pick('kind', 'Game', G.kind, [['free', 'Practice'], ['301', '301'], ['501', '501']])}${pick('two', 'Players', G.two ? '2' : '1', [['1', 'One'], ['2', 'Two']])}${pick('dbl', 'Finish on', G.opt.double ? 'y' : 'n', [['y', 'A double'], ['n', 'Any number']])}</div><button class="go" id="go">Start</button><button class="alt" id="fin">Play by touch or mouse</button><p class="note">Stand the screen at about head height, 1 to 3 metres away. The camera picture never leaves this device.</p>`);
+  const how = () => { for (const e of [$('#two'), $('#dbl')]) e.hidden = G.kind === 'free'; }; how(); onPick('kind', v => { G.kind = v; store.set('kind', v); how(); }); onPick('two', v => { G.two = v === '2'; store.set('two', G.two); }); onPick('dbl', v => { G.opt.double = v === 'y'; store.set('opt', G.opt); }); $('#go').onclick = start; $('#fin').onclick = byFinger;
 }
-function play() { G.look = 0; scene.cut = 0; scene.slatesOn(true); newHand(); mode('play'); if (!G.finger && !G.par) { begin(); G.warm = []; chalk(); say(['Three warm-up throws', 'Throw naturally so the game learns your strength'], 4200); } else begin(); }
+function play() { G.look = 0; fresh(); scene.cut = 0; scene.slatesOn(true); newHand(); mode('play'); if (!G.finger && !G.par) { begin(); G.warm = []; G.first = 1; turn(0); chalk(); say(['Three warm-up throws', 'Throw naturally so the game learns your strength'], 4200); } else begin(); }
 function byFinger() { wake(); loadSounds(); if (tracker) tracker.stop(); G.finger = true; play(); }
 
 async function start(id) {

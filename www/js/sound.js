@@ -48,14 +48,15 @@ export const caller = {
   level() { if (!this.now || !meter) return 0; meter.getByteTimeDomainData(wave); let s = 0; for (const v of wave) s += (v - 128) ** 2; return Math.min(1, Math.sqrt(s / wave.length) / 42); },
   has(k) { return !!(clips && clips.ix[k] && sound.on && sound.caller && ok()); },
   pick(...l) { l = l.filter(k => clips && clips.ix[k] && k !== last.call); const k = l[Math.floor(Math.random() * l.length)]; last.call = k; return k; },
-  /** Says one line after another. Resolves when he has finished, or straight away if he can't speak. */
-  async say(keys, gap = 0.12, vol = 1) {
+  /** Says one line after another. Resolves when he has finished, or straight away if he can't speak.
+   *  who = 1 swaps the "Player one," at the front of a line for a "Player two,": each line's index says where that ends. */
+  async say(keys, who = 0, gap = 0.12, vol = 1) {
     this.hush(); const run = this.run; for (const k of [].concat(keys)) {
-      if (!k || !this.has(k)) continue; try { const [a, n] = clips.ix[k], b = await ac.decodeAudioData(clips.all.slice(a, a + n)); if (this.run !== run) return; await new Promise(done => { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = vol; s.connect(g).connect(desk); s.onended = () => { if (this.run === run) this.now = null; done(); }; this.now = { s, k }; const r = room.gain, t = ac.currentTime; r.cancelScheduledValues(t); r.setTargetAtTime(UNDER, t, 0.08); r.setTargetAtTime(ROOM, t + b.duration * 0.85, 0.35); s.start(t); }); } catch (e) { console.warn(e); }
+      if (!k || !this.has(k)) continue; try { const [a, n, cut] = clips.ix[k], get = (a, n) => ac.decodeAudioData(clips.all.slice(a, a + n)), swap = who && cut ? this.pick(...Object.keys(clips.ix).filter(q => /^two\d/.test(q))) : null, b = await get(a, n), h = swap ? await get(...clips.ix[swap]) : null; if (this.run !== run) return; const lead = h ? clips.ix[swap][2] : 0, skip = h ? cut : 0, len = lead + b.duration - skip; await new Promise(done => { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = vol; s.connect(g).connect(desk); s.onended = () => { if (this.run === run) this.now = null; done(); }; let f = null; if (h) { f = ac.createBufferSource(); f.buffer = h; f.connect(g); } this.now = { s, f, k, who }; const r = room.gain, t = ac.currentTime; r.cancelScheduledValues(t); r.setTargetAtTime(UNDER, t, 0.08); r.setTargetAtTime(ROOM, t + len * 0.85, 0.35); if (f) f.start(t); s.start(t + lead, skip); }); } catch (e) { console.warn(e); }
       if (this.run !== run) return; await new Promise(r => setTimeout(r, gap * 1000));
     }
   },
-  hush() { this.run++; if (this.now) { try { this.now.s.stop(); } catch { /* over */ } this.now = null; } },
+  hush() { this.run++; if (this.now) { try { if (this.now.f) this.now.f.stop(); this.now.s.stop(); } catch { /* over */ } this.now = null; } },
 };
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 sound.pause = off => { if (ac) off ? ac.suspend() : ac.resume(); };

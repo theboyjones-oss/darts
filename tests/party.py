@@ -18,7 +18,7 @@ if len(sys.argv)<2 or 'game' in sys.argv:
   with sync_playwright() as p:
     b,pg=chrome(p,None,320,560,1,False); E=pg.evaluate; pg.goto(serve()); pg.wait_for_function("window.DT&&DT.G.mode=='page'",timeout=120000); ok=lambda n,c:print('ok ' if c else 'BAD',n); T0=time.time()
     E("""()=>{window.LOG=[];const t0=performance.now();const c=DT.caller,r=DT.crowd;let last=null;setInterval(()=>{const k=c.now&&c.now.k;if(k!==last){last=k;if(k)LOG.push([((performance.now()-t0)/1000).toFixed(1),'he says',k])}},20);const o=r.play.bind(r);r.play=(n,...a)=>{LOG.push([((performance.now()-t0)/1000).toFixed(1),'crowd',[].concat(n).join('/')]);return o(n,...a)}}""")
-    pg.click('#kind [data-v="501"]'); ok('finish choice shows',E("!document.querySelector('#how').hidden")); pg.click('#fin'); time.sleep(5); ok('opens the show',any(l[1]=='he says' and l[2]=='first1' for l in E("LOG"))); pg.screenshot(path='/tmp/t/open.png')
+    pg.click('#kind [data-v="501"]'); ok('finish choice shows',E("!document.querySelector('#dbl').hidden")); pg.click('#fin'); time.sleep(5); ok('opens the show',any(l[1]=='he says' and l[2]=='first1' for l in E("LOG"))); pg.screenshot(path='/tmp/t/open.png')
     def dart(n,t):
         r={1:.13,2:.166,3:.103,50:0}[t]; O=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5]; 
         pg.wait_for_function("!DT.G.wait",timeout=60000); E("([n,r])=>{const O="+str(O)+",a=n?O.indexOf(n)*18*Math.PI/180:0;DT.throwAt(Math.sin(a)*r,Math.cos(a)*r)}",[n,r])
@@ -27,5 +27,6 @@ if len(sys.argv)<2 or 'game' in sys.argv:
         pg.wait_for_function("DT.G.match.visit.length==0||DT.G.match.over",timeout=60000)
     visit((20,3),(20,3),(20,3)); ok('321 left',E("DT.G.match.left")==321); visit((20,3),(19,3),(8,1)); print(E("DT.G.match.left")); visit((20,1),(5,1),(1,1)); print(E("DT.G.match.left")); visit((20,3),(20,1),(0,50)); L=E("DT.G.match.left"); print('left',L,E("DT.G.match.out")); time.sleep(4)
     E("()=>{DT.G.match.left=DT.G.match.start=40}"); dart(20,2); pg.wait_for_function("DT.G.match.over",timeout=20000); time.sleep(1.5); pg.screenshot(path='/tmp/t/won.png'); time.sleep(9); ok('won and ready',E("DT.G.again&&!DT.G.wait"))
+    r=E("(async()=>{const o={};for(const w of [0,1]){const t=performance.now();await DT.caller.say('r206',w);o[w]=Math.round(performance.now()-t)}return o})()"); print('206 for one and two, ms',r); ok('player two line plays',3000<r['1']<6000)
     for l in E("LOG"): print(*l)
     print(pg.errs[:4],pg.out); b.close()

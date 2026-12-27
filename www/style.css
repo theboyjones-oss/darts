@@ -35,6 +35,7 @@ button,select{font:inherit}
 .pick legend,.row>span{font-size:calc(var(--u)*1.75);opacity:.85;padding:0 0 .25em;width:100%;text-align:center}
 .pick button{min-height:46px;min-width:calc(var(--u)*8.6);padding:0 1em;border:0;border-radius:12px;background:rgba(247,239,220,.13);color:var(--cream);cursor:pointer}.pick button[aria-pressed=true]{background:var(--cream);color:var(--ink)}
 .pick button small{display:block;font-size:.7em;opacity:.8}
+.opts{display:flex;gap:calc(var(--u)*1.1) calc(var(--u)*3);justify-content:center;align-items:flex-start}@media(max-aspect-ratio:1/1){.opts{flex-direction:column;align-items:center}}
 .steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:calc(var(--u)*1.2);width:min(100%,calc(var(--u)*62));padding:0;list-style:none}
 .steps li{display:flex;flex-direction:column;align-items:center;gap:.3em;font-size:calc(var(--u)*1.75);line-height:1.1}.steps svg{width:calc(var(--u)*7);height:calc(var(--u)*7);overflow:visible}
 .meter{width:min(70vw,calc(var(--u)*30));height:8px;border-radius:9px;background:rgba(247,239,220,.2);overflow:hidden}.meter b{display:block;height:100%;background:var(--brass);transform:scaleX(.03);transform-origin:0 0}
