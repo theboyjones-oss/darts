@@ -21,7 +21,7 @@ export const DAVE = `<svg class="dave" viewBox="0 0 200 220" aria-label="Dave, t
 const BROWS = { normal: 'M66 74Q80 64 92 72M108 72Q120 64 134 74', happy: 'M66 66Q80 56 92 64M108 64Q120 56 134 66', shout: 'M66 72 92 80M134 72 108 80', wince: 'M66 70 92 64M134 70 108 64' };
 
 export class Dave {
-  constructor(box) { box.innerHTML = DAVE; this.e = {}; for (const n of box.querySelectorAll('[data-d]')) this.e[n.dataset.d] = n; this.open = 0; this.mood = 'normal'; this.blink = 0; this.next = 2; }
+  constructor(box) { box.innerHTML = DAVE; this.e = {}; for (const n of box.querySelectorAll('[data-d]')) this.e[n.dataset.d] = n; this.open = 0; this.mood = 'normal'; this.blink = 0; this.next = 2; this.e.mouth.innerHTML = this.mouth(0); }
   feel(m) { this.mood = m; this.e.brows.setAttribute('d', BROWS[m] || BROWS.normal); }
   mouth(o) {
     if (o > 0.06) {

@@ -2,6 +2,7 @@ import { Scene } from './scene.js';
 import { Tracker } from './tracker.js';
 import { DartHand, PAR, drift, median, clamp } from './hand.js';
 import { hit, Match } from './board.js';
+import { Dave } from './dave.js';
 import { sfx, sound, wake, loadSounds, crowd, caller, sleep } from './sound.js';
 
 const $ = s => document.querySelector(s), body = document.body, N = window.Native || null, view = $('#view');
@@ -37,8 +38,8 @@ function settle(r) {
   if (G.finger) return; if (G.warm) { G.warm.push(r.speed); } else { G.par = clamp(par() + (clamp(r.speed, par() * 0.6, par() * 1.5) - par()) * 0.06, 0.9, 7); store.set('par', G.par); }
 }
 /** The room holds its breath when the third dart could make a huge score, or this dart could win. */
-function tension() { crowd.settle(0.5); G.nudge = 0; const m = G.match, o = !G.warm && m.out; if (!G.warm && ((m.visit.length === 2 && m.sum >= 100) || (o && o.length === 1))) G.tense = crowd.play('ooh', 0.75, 0.25, 1); }
-const party = () => G.opt.crowd !== 'off', chance = p => Math.random() < p;
+function tension() { crowd.settle(0.5); const m = G.match, o = !G.warm && m.out; if (!G.warm && ((m.visit.length === 2 && m.sum >= 100) || (o && o.length === 1))) G.tense = crowd.play('ooh', 0.75, 0.25, 1); }
+const party = () => G.opt.crowd !== 'off';
 
 function landed(d) {
   const h = hit(d.land.x, d.land.y); sfx.hit(!h.on); scene.flash(h); buzz(2); G.throws++; if (G.tense) { G.tense.stop(0.12); G.tense = null; }
@@ -47,7 +48,7 @@ function landed(d) {
     chalk(); return later(n < 3 ? 1250 : 1800, () => { G.close = false; if (n >= 3) { G.warm = null; scene.clearDarts(); begin(); } G.wait = 0; ready(); });
   }
   const r = G.match.add(h); if (!party()) sfx.score(r.bust ? 0 : h.value); chalk(); const good = h.value >= 40 || h.times === 3 || h.n === 25;
-  if (!r.end) { if (good) { crowd.play(['cheer1', 'cheer2', 'cheer3'], h.value >= 50 ? 0.85 : 0.6); G.kick = h.value >= 50 ? 2 : 1.5; if (h.value === 50) caller.say('bull'); } else if (!h.value) { crowd.play('aww', 0.6); } }
+  if (!r.end) { if (good) { crowd.play(['cheer1', 'cheer2', 'cheer3'], h.value >= 50 ? 0.85 : 0.6); G.kick = h.value >= 50 ? 2 : 1.5; } else if (!h.value) { crowd.play('aww', 0.6); } }
   const how = G.strength, note = Math.abs(G.off) > 0.02 ? (how > 1 ? 'A bit hard, so it flew high' : 'A bit soft, so it dropped') : h.times === 3 || h.n === 25 || h.times === 2 ? h.name : h.value ? '' : h.name;
   call(h.value ? String(h.value) : 'Miss', note, good);
   if (!r.end) return later(1150, () => { G.close = false; G.wait = 0; ready(); });
@@ -58,23 +59,23 @@ function landed(d) {
 async function visit(r) {
   const run = G.run, live = () => G.run === run, m = G.match, k = m.kind, key = m.down ? k + (m.double ? 'd' : '') : k, b = G.best[key] || 0, s = r.sum; let lines, least = 1500; G.close = false;
   if (r.won) {
-    if (!b || m.darts < b) { G.best[key] = m.darts; store.set('best', G.best); } if (!party()) sfx.win(); crowd.play('roar'); scene.rain(); G.kick = 2; call('Game shot!', `${k} in ${m.darts} darts`, true, true); scene.cheer(5.2, 2, true); G.big = true; lines = ['shot', 'bow']; least = 4600;
-  } else if (r.bust) { if (!party()) sfx.bust(); crowd.play('aww'); call('Bust', `Back to ${m.left}`); lines = [caller.pick('bust1', 'bust2')]; } else {
+    if (!b || m.darts < b) { G.best[key] = m.darts; store.set('best', G.best); } if (!party()) sfx.win(); crowd.play('roar'); scene.rain(); G.kick = 2; call('Game shot!', `${k} in ${m.darts} darts`, true, true); scene.cheer(5.2, 2, true); G.big = true; lines = [m.down ? 'win1' : 'match']; least = 4600;
+  } else if (r.bust) { if (!party()) sfx.bust(); crowd.play('aww'); call('Bust', `Back to ${m.left}`); lines = ['bust']; } else {
     if (!m.down && s > b) { G.best[key] = s; store.set('best', G.best); } if (!party()) sfx.visit(s);
-    call(String(s), s === 180 ? 'One hundred and eighty!' : s === 26 ? 'Bed and breakfast' : 'from three darts', s >= 60, s >= 100);
-    if (s === 180) { crowd.play('roar', 1, 0.15); scene.rain(); G.kick = 2; G.big = true; scene.cheer(7, 2, true); lines = [caller.pick('x1', 'x2', 'x3'), caller.pick('max1', 'max2', 'max3')]; least = 6500; }
-    else if (s >= 100) { crowd.play(['big1', 'big2'], 1, 0.35); if (s >= 140) scene.rain(); G.kick = 2; lines = ['s' + s, chance(0.6) && caller.pick('ton1', 'ton2', 'ton3', 'ton4')]; later(700, () => scene.cheer(2.8, 2, s >= 140)); least = 3300; }
-    else if (s >= 60) { crowd.play(['cheer1', 'cheer2', 'cheer3'], 0.85, 0.4); G.kick = 1.6; lines = ['s' + s, chance(0.4) && caller.pick('ok1', 'ok2', 'ok3')]; }
+    call(String(s), s === 180 ? 'One hundred and eighty!' : 'from three darts', s >= 60, s >= 100);
+    if (s === 180) { crowd.play('roar', 1, 0.15); scene.rain(); G.kick = 2; G.big = true; scene.cheer(7, 2, true); lines = ['s180']; least = 5200; }
+    else if (s >= 100) { crowd.play(['big1', 'big2'], 1, 0.35); if (s >= 140) scene.rain(); G.kick = 2; lines = ['s' + s]; later(700, () => scene.cheer(2.8, 2, s >= 140)); least = 3300; }
+    else if (s >= 60) { crowd.play(['cheer1', 'cheer2', 'cheer3'], 0.85, 0.4); G.kick = 1.6; lines = ['s' + s]; }
     else if (s > 15) { crowd.play('clap', s >= 30 ? 0.55 : 0.35, 0.5); G.kick = 1; lines = ['s' + s]; }
-    else { crowd.play('aww', 0.7, 0.3); lines = ['s' + s, !s && m.visit.every(h => !h.on) ? caller.pick('wall1', 'wall2', 'wall3') : chance(0.55) && caller.pick('low1', 'low2', 'low3', 'low4', 'low5')]; G.sulk = s < 6; }
+    else { crowd.play('aww', 0.7, 0.3); lines = [s ? 's' + s : 'none']; G.sulk = s < 6; }
   }
   await Promise.all([caller.say(lines), sleep(least)]); if (!live()) return; G.big = G.sulk = false; scene.cut = 0;
   if (r.won || s >= 100) G.tune = crowd.play('sing', 0.5, 0, 1);
-  if (r.won) { G.wait = 0; ready(); return later(3500, () => { if (hand.state !== 'held') caller.say('again'); }); }
+  if (r.won) { G.wait = 0; return ready(); }
   hideCall(); scene.clearDarts(); m.next(); chalk(); G.wait = 0; ready(); needs();
 }
-/** "You require 121", but only when it can be done with these three darts. */
-function needs() { const m = G.match; if (m.down && m.out) later(350, () => { if (hand.state !== 'held' && !G.wait) caller.say(['r' + m.left, m.left <= 40 && chance(0.35) && 'match']); }); }
+/** "Player one, you require 121", every time, from 501 down. */
+function needs() { const m = G.match; if (m.down) later(350, () => { if (hand.state !== 'held' && !G.wait) caller.say('r' + m.left); }); }
 const later = (ms, f) => { const id = G.run; setTimeout(() => { if (G.run === id) f(); }, ms); };
 const buzz = k => { if (N) N.haptic(k); };
 
@@ -88,7 +89,7 @@ function ready() { scene.ready(true); G.again = G.match && G.match.over; hint();
 function again() { hand.drop(true); begin(); }
 function begin() { G.run = (G.run || 0) + 1; G.wait = 0; G.close = false; G.again = false; G.match = new Match(G.kind, G.opt.double); G.big = G.sulk = false; scene.cut = 0; crowd.settle(1.2); caller.hush(); scene.clearDarts(); hideCall(); chalk(); ready(); welcome(); }
 /** He opens every game, as soon as the sounds are in. */
-async function welcome() { const run = G.run; G.nudge = 0; await loadSounds(); await sleep(250); if (G.run !== run || G.mode !== 'play') return; crowd.hum(1); if (hand.state !== 'held' && !G.throwing) { crowd.play(['cheer1', 'cheer2', 'cheer3'], 0.7); G.kick = 2; caller.say(G.warm ? 'warm' : G.met ? caller.pick('open2', 'open3') : 'open1'); G.met = true; } }
+async function welcome() { const run = G.run; await loadSounds(); await sleep(250); if (G.run !== run || G.mode !== 'play') return; crowd.hum(1); if (hand.state !== 'held' && !G.throwing) { crowd.play(['cheer1', 'cheer2', 'cheer3'], 0.7); G.kick = 2; caller.say(G.warm || !G.match.down ? 'on' : 'first1'); } }
 
 /* ---------- words on screen ---------- */
 let sayUntil = 0;
@@ -155,7 +156,7 @@ function trouble(e, at) {
 async function menu() {
   if (G.mode !== 'play') return; hand.drop(); G.busyMenu = G.wait; const cams = !G.finger && tracker ? await tracker.cameras() : [], tr = tracker && !G.finger;
   mode('page', `<h2>Menu</h2><button class="go" id="back">Carry on</button>${G.finger ? '' : pick('speed', 'Aim moves', G.opt.speed, [['slow', 'Slow'], ['normal', 'Normal'], ['quick', 'Quick']]) + pick('forgive', 'Throw strength matters', G.opt.forgive, [['easy', 'A little'], ['normal', 'Normal'], ['real', 'A lot']]) + pick('feel', 'Letting go', G.opt.feel, [['light', 'Light'], ['normal', 'Normal'], ['firm', 'Firm']])}${pick('crd', 'Crowd', G.opt.crowd, [['on', 'Party'], ['quiet', 'Quiet'], ['off', 'Off']])}${pick('clr', 'Caller', G.opt.caller ? 'on' : 'off', [['on', 'On'], ['off', 'Off']])}${pick('snd', 'All sound', G.opt.sound ? 'on' : 'off', [['on', 'On'], ['off', 'Off']])}${cams.length > 1 ? '<label class="row"><span>Camera</span><br><select id="cams"></select></label>' : ''}<button class="alt" id="new">New game</button>${G.finger ? '' : '<button class="alt" id="warm">Redo the warm-up</button>'}<button class="alt" id="quit">Main screen</button><p class="note" id="info"></p>`);
-  for (const k of ['speed', 'forgive', 'feel']) onPick(k, v => { G.opt[k] = v; store.set('opt', G.opt); }); const set = (k, v) => { G.opt[k] = v; store.set('opt', G.opt); tune(); crowd.hum(0.6, 0.3); }; onPick('snd', v => set('sound', v === 'on')); onPick('crd', v => set('crowd', v)); onPick('clr', v => { set('caller', v === 'on'); if (v === 'on') caller.say('ok1'); });
+  for (const k of ['speed', 'forgive', 'feel']) onPick(k, v => { G.opt[k] = v; store.set('opt', G.opt); }); const set = (k, v) => { G.opt[k] = v; store.set('opt', G.opt); tune(); crowd.hum(0.6, 0.3); }; onPick('snd', v => set('sound', v === 'on')); onPick('crd', v => set('crowd', v)); onPick('clr', v => { set('caller', v === 'on'); if (v === 'on') caller.say('on'); });
   if (cams.length > 1) { const s = $('#cams'); cams.forEach((c, i) => { const o = new Option(c.label || 'Camera ' + (i + 1), c.deviceId); o.selected = c.deviceId === tracker.id; s.add(o); }); s.onchange = () => { store.set('cam', s.value); start(s.value); }; }
   if (tr) $('#info').textContent = `Checking your hand ${Math.round(tracker.fps)} times a second with the ${tracker.model === 'full' ? 'precise' : 'quick'} tracker, from a ${tracker.video.videoWidth} × ${tracker.video.videoHeight} picture.`;
   $('#back').onclick = resume; $('#new').onclick = () => { resume(); G.warm = null; begin(); }; $('#quit').onclick = home; if ($('#warm')) $('#warm').onclick = () => { G.par = null; store.set('par', null); play(); };
@@ -178,12 +179,12 @@ const lift = e => {
 };
 view.addEventListener('pointerup', lift); view.addEventListener('pointercancel', lift);
 
-/* ---------- the caller himself ---------- */
-const mc = $('#mc'); let pose = -1, seenAt = -1e9;
+/* ---------- Dave, the compère ---------- */
+const mc = $('#mc'), dave = new Dave(mc); let seenAt = -1e9, mood = '';
 /** He pops up while he talks, mouth moving with his voice, and gets out of the way when you pick up a dart. */
-function emcee(now, held) {
-  const on = caller.talking && G.mode === 'play', l = caller.level(); if (on) seenAt = now; const show = G.mode === 'play' && now - seenAt < 700 && !(held && !G.big), n = show ? 'on' + (G.big ? ' big' : '') : G.big ? 'big' : ''; if (mc.className !== n) mc.className = n; if (!show) return;
-  const beat = Math.floor(now / 260) % 2, f = G.big ? (l > 0.12 ? (beat ? 4 : 6) : 5) : G.sulk && l < 0.3 ? 7 : l > 0.42 ? 2 : l > 0.14 ? 1 : on ? 3 : 0; if (f !== pose) { pose = f; mc.style.backgroundPosition = `${f / 7 * 100}% 0`; }
+function emcee(now, held, dt) {
+  const on = caller.talking && G.mode === 'play'; if (on) seenAt = now; const show = G.mode === 'play' && now - seenAt < 700 && !(held && !G.big), n = show ? 'on' + (G.big ? ' big' : '') : G.big ? 'big' : ''; if (mc.className !== n) mc.className = n; if (!show) return;
+  const f = G.sulk ? 'wince' : G.big || G.kick ? 'happy' : 'normal'; if (f !== mood) dave.feel(mood = f); dave.frame(now, Math.min(dt, 0.05), caller.level(), on);
 }
 
 /* ---------- every picture ---------- */
@@ -191,7 +192,7 @@ let was = 0;
 function tick(now) {
   requestAnimationFrame(tick); if (G.hold) return; const dt = (now - was) / 1000; was = now; const held = !!hand && hand.state === 'held' && G.mode === 'play';
   if (held !== G.was) { G.was = held; if (G.mode === 'play') crowd.hum(held ? 0.28 : 1, held ? 0.6 : 0.25); }
-  body.classList.toggle('held', held); emcee(now, held); if (G.mode === 'play' && !held && !G.wait && !G.again && !G.warm) { G.nudge = (G.nudge || 0) + dt; if (G.nudge > 16) { G.nudge = -40; caller.say(caller.pick('wait1', 'wait2', 'wait3')); } } scene.frame({ dt, held, push: held ? hand.push : 0, near: hand && !G.wait ? hand.near : 0, aim: held ? hand.aim : hand && hand.state === 'after' ? hand.aim : { x: 0, y: 0 }, close: G.close, wild: G.kick || (held || G.mode !== 'play' ? 0 : 0.42) }); G.kick = 0;
+  body.classList.toggle('held', held); emcee(now, held, dt); scene.frame({ dt, held, push: held ? hand.push : 0, near: hand && !G.wait ? hand.near : 0, aim: held ? hand.aim : hand && hand.state === 'after' ? hand.aim : { x: 0, y: 0 }, close: G.close, wild: G.kick || (held || G.mode !== 'play' ? 0 : 0.42) }); G.kick = 0;
   if (G.mode === 'play') { hint(); if (!G.finger) drawPip(now); }
 }
 addEventListener('resize', () => scene.resize());
