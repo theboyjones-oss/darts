@@ -1,0 +1,18 @@
+import * as T from 'three';
+import { Arena } from '../js/crowd.js';
+import { Dave } from '../js/dave.js';
+const $ = s => document.querySelector(s), LINES = [['need1', 'Player one, you require 206', 'Player one, you require two hundred and six!', 1], ['mint', '180: “Get in!”', 'One hundred and eighty! Oh, get in! That is absolutely mint!', 2], ['kettle', '180: “Kettle on”', 'One hundred and eighty! Have that! Somebody put the kettle on, I need a sit down!', 2], ['big', '180: short', 'One! Hundred! And! Eighty!', 2], ['long', '180: drawn out', 'One hundred and eightyyyyyy!', 2]];
+const gl = new T.WebGLRenderer({ canvas: $('#view'), antialias: true }), dave = new Dave($('#dave')); let arena, ac, meter, wave, now = null, bed = null, noise = true; const buf = {};
+const load = async n => buf[n] || (buf[n] = await ac.decodeAudioData(await (await fetch(n + '.mp3')).arrayBuffer()));
+function play(b, v, to, loop) { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = !!loop; g.gain.value = v; s.connect(g).connect(to); s.start(); return { s, g }; }
+async function say([k, , text, wild], btn) {
+  if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); meter = ac.createAnalyser(); meter.fftSize = 512; wave = new Uint8Array(512); meter.connect(ac.destination); } await ac.resume(); if (now) { now.off = true; now.s.stop(); if (now.c) now.c.s.stop(); }
+  const [v, m, r, c] = await Promise.all([load('dave/' + k), load('sound/murmur'), load('sound/roar'), load('sound/cheer1')]); if (!bed) bed = play(m, 0, ac.destination, true); bed.g.gain.value = noise ? 0.16 : 0;
+  document.querySelectorAll('.line').forEach(b => b.classList.toggle('on', b === btn)); $('#say').textContent = text; $('#say').className = 'on'; dave.feel('happy'); arena.open(wild, wild > 1); if (wild < 2) arena.paper.material.uniforms.start.value = 1e9;
+  const me = now = play(v, 1.1, meter); me.c = noise ? play(wild > 1 ? r : c, wild > 1 ? 0.42 : 0.3, ac.destination) : null; me.s.onended = () => { if (me.off) return; now = null; dave.feel('normal'); $('#say').className = ''; btn.classList.remove('on'); setTimeout(() => { if (!now) arena.wild = 1; }, 2500); };
+}
+for (const l of LINES) { const b = document.createElement('button'); b.className = 'line'; b.textContent = l[1]; b.onclick = () => say(l, b).catch(console.error); $('#panel').append(b); }
+const nb = document.createElement('button'); nb.id = 'noise'; const lab = () => { nb.textContent = 'Crowd noise: ' + (noise ? 'on' : 'off'); }; lab(); nb.onclick = () => { noise = !noise; lab(); if (bed) bed.g.gain.value = noise ? 0.16 : 0; if (!noise && now && now.c) now.c.s.stop(); }; $('#panel').append(nb);
+function fit() { gl.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75)); const p = $('#panel').offsetHeight, h = Math.max(200, innerHeight - p); gl.setSize(innerWidth, h, false); arena.size(innerWidth / h); document.documentElement.style.setProperty('--b', p - 3 + 'px'); document.documentElement.style.setProperty('--h', h + 'px'); }
+let was = 0; function tick(t) { requestAnimationFrame(tick); const dt = Math.min(0.05, (t - was) / 1000); was = t; let l = 0; if (now) { meter.getByteTimeDomainData(wave); for (const v of wave) l += ((v - 128) / 128) ** 2; l = Math.min(1, Math.sqrt(l / 512) * 5.5); } dave.frame(t, dt, l, !!now); arena.frame(dt); gl.render(arena.s, arena.cam); }
+(async () => { const m = await new T.TextureLoader().loadAsync('art/fans-front.webp'); m.colorSpace = T.SRGBColorSpace; m.anisotropy = 8; arena = new Arena(m); arena.open(1, false); fit(); addEventListener('resize', fit); document.fonts.ready.then(fit); requestAnimationFrame(tick); window.TRY = { arena, dave, get now() { return now; } }; })();

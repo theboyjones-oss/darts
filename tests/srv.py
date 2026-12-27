@@ -4,7 +4,7 @@ W='/home/claude/darts/dist'
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(s,*a): pass
 def serve():
-    s=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(H,directory=W)); threading.Thread(target=s.serve_forever,daemon=True).start(); return f'http://127.0.0.1:{s.server_port}/'
+    s=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(H,directory=globals()['W'])); threading.Thread(target=s.serve_forever,daemon=True).start(); return f'http://127.0.0.1:{s.server_port}/'
 def chrome(p,cam=None,w=393,h=851,s=1,touch=True):
     a=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required','--disable-background-networking']
     if cam: a+=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--use-file-for-fake-video-capture='+cam]

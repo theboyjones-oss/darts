@@ -72,7 +72,7 @@ export class Arena {
   size(a) { this.cam.aspect = a; this.cam.fov = a < 1 ? 58 : 42; this.cam.updateProjectionMatrix(); this.tall = a < 1; }
   open(wild, paper) { this.t = 0; this.wild = wild; this.dir = Math.random() < 0.5 ? -1 : 1; this.paper.material.uniforms.start.value = paper ? 0.1 : 1e9; }
   frame(dt) {
-    const t = this.t += dt, u = this.fans.material.uniforms; u.time.value = t + 20; u.wild.value = this.wild; this.paper.material.uniforms.time.value = t; const k = 1 - Math.exp(-t * 0.8), z = (this.tall ? 7.4 : 6.6) - k * 1.3; this.cam.position.set(this.dir * (1.5 - k * 2.2), 2.5 + k * 0.35, z); this.cam.up.set(Math.sin(t * 0.9) * 0.025, 1, 0); this.cam.lookAt(this.dir * -0.3 * k, this.tall ? 2.9 : 2.75, -3);
+    const t = this.t += dt, u = this.fans.material.uniforms; u.time.value = t + 20; u.wild.value = this.wild; this.paper.material.uniforms.time.value = t; const k = 1 - Math.exp(-t * 0.8), z = (this.tall ? 7.4 : 6.6) - k * 1.3; this.cam.position.set(this.dir * (1.5 - k * 2.2), 2.5 + k * 0.35, z); this.cam.up.set(Math.sin(t * 0.9) * 0.025, 1, 0); this.cam.lookAt(this.dir * -0.3 * k, this.tall ? 4 : 2.75, -3);
     this.beams.forEach((b, i) => { b.rotation.z = Math.sin(t * (1.1 + i * 0.13) + i * 1.7) * 0.5; b.material.opacity = 0.42 + 0.22 * Math.sin(t * 3 + i * 2); });
   }
 }
