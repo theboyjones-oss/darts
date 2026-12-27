@@ -19,6 +19,10 @@ html,body{height:100%;overflow:hidden;background:#04110c;color:var(--cream);font
 #call.on{animation:pop 1.35s cubic-bezier(.2,1.3,.4,1) both}#call.stay{opacity:1;animation:come .35s cubic-bezier(.2,1.4,.4,1) both}
 @keyframes pop{0%{opacity:0;transform:scale(.6)}14%{opacity:1;transform:none}76%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-14px)}}
 @keyframes come{0%{opacity:0;transform:scale(.6)}100%{opacity:1;transform:none}}
+#hit{position:fixed;left:0;right:0;top:calc(60% - var(--u)*1);text-align:center;pointer-events:none;opacity:0;z-index:2;text-shadow:0 5px 0 rgba(4,17,12,.55),0 4px 34px #000,0 0 8px #000}
+#hit b{display:inline-block;font-size:calc(var(--u)*15);line-height:.86;color:#fff}#hit.good b{color:#ffd166}#hit span{display:block;font-size:calc(var(--u)*3);line-height:1.2}
+#hit.on{opacity:1;animation:come .28s cubic-bezier(.2,1.5,.4,1) both}#hit.gone{animation:none;opacity:0;transform:scale(1.12);filter:blur(7px);transition:opacity .2s,transform .24s,filter .24s}
+#smoke{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}.page #hit,.page #smoke,.load #hit,.load #smoke{display:none}
 #gear{position:fixed;right:calc(12px + env(safe-area-inset-right,0px));top:calc(12px + var(--top));width:48px;height:48px;border:0;border-radius:50%;background:rgba(4,17,12,.6);color:var(--cream);display:none;place-items:center;cursor:pointer}
 .play #gear{display:grid}
 #sheet{position:fixed;inset:0;overflow:auto;display:none;flex-direction:column;align-items:center;justify-content:safe center;text-align:center;gap:calc(var(--u)*1.3);padding:calc(var(--u)*3 + var(--top)) 22px calc(var(--u)*3 + var(--bot));touch-action:pan-y}

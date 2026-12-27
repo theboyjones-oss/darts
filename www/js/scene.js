@@ -1,6 +1,6 @@
 // Everything you see: the padded wall, the board, its ring light, the slates, and the darts.
 import * as T from 'three';
-import { RAD } from './board.js';
+import { RAD, ORDER } from './board.js';
 import { Arena, Backs, confetti } from './crowd.js';
 
 const EYE = 2.37, FACE = 0.0458, V = (x, y, z) => new T.Vector3(x, y, z), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, soft = t => t * t * (3 - 2 * t);
@@ -36,6 +36,9 @@ export class Scene {
 
     this.parts(); this.pointer(); this.dust();
     this.lit = new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial({ color: '#fff3c8', transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false })); this.lit.position.z = FACE + 0.0006; s.add(this.lit);
+    const lampOf = (c, blending = T.NormalBlending) => new T.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, blending, depthWrite: false, toneMapped: false });
+    this.target = { bed: new T.Mesh(new T.BufferGeometry(), lampOf('#ffe23d')), glow: new T.Mesh(new T.PlaneGeometry(0.15, 0.15), lampOf('#ffd23d', T.AdditiveBlending)), ping: new T.Mesh(new T.RingGeometry(0.027, 0.0315, 48), lampOf('#ffffff')), left: 0, until: 0, since: 0 };
+    for (const [n, z] of [['glow', 0.0007], ['bed', 0.0009], ['ping', 0.0012]]) { this.target[n].position.z = FACE + z; s.add(this.target[n]); }
     const sh = canvas(64, 64, (c, a) => { const q = c.createRadialGradient(a / 2, a / 2, 0, a / 2, a / 2, a / 2); q.addColorStop(0, 'rgba(0,0,0,.85)'); q.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = q; c.fillRect(0, 0, a, a); }); this.shade = sh;
     this.slates = [0, 1].map(() => { const g = new T.Group(), back = new T.Mesh(new T.PlaneGeometry(1, 1), flat(sh, { opacity: 0.9 })), frame = new T.Mesh(new T.PlaneGeometry(1, 1), flat(wide)), chalk = new T.Mesh(new T.PlaneGeometry(1, 1), flat(null)); back.position.set(0, -0.012, -0.004); chalk.position.z = 0.002; frame.renderOrder = 1; chalk.renderOrder = 2; g.add(back, frame, chalk); g.position.z = 0.03; s.add(g); return { g, back, frame, chalk }; });
     this.backs = new Backs(behind); s.add(this.backs.g); this.arena = new Arena(front);
@@ -105,7 +108,7 @@ export class Scene {
   /** Where your dart floats, in front of you and below the board. */
   hold() {
     const d = 0.74, h = this.see.h / 2 * d / EYE, w = this.see.w / 2 * d / EYE, up = this.held, side = this.tall ? 0.04 : 0.17;   // clear of Dave, who stands bottom right
-    return V(w * side + this.aim.x * 0.1, -h * (this.tall ? mix(1.0, 0.57, up) : mix(1.15, 0.58, up)) + this.aim.y * 0.1 + Math.sin(this.t * 1.7) * 0.0012, EYE - d + clamp(this.push, -0.22, 0.16) * 0.55 - 0.05);
+    return V(w * side + this.aim.x * 0.1, -h * (this.tall ? mix(1.0, 0.57, up) : mix(1.15, 0.58, up)) + this.aim.y * 0.1 + Math.sin(this.t * 1.7) * 0.0012 + h * 0.42 * (this.slide || 0), EYE - d + clamp(this.push, -0.22, 0.16) * 0.55 - 0.05 - 0.16 * (this.slide || 0));
   }
   point(o, from, to) { o.g.position.copy(from); o.g.up.set(0, 1, 0); o.g.lookAt(from.x * 2 - to.x, from.y * 2 - to.y, from.z * 2 - to.z); }
 
@@ -120,6 +123,12 @@ export class Scene {
   }
   burst(x, y, z) { this.bits = Array.from({ length: 26 }, () => { const a = Math.random() * 6.28, v = 0.05 + Math.random() * 0.22; return { p: V(x, y, z), v: V(Math.cos(a) * v, Math.sin(a) * v + 0.08, 0.1 + Math.random() * 0.35), l: 1 }; }); }
   flash(h) { this.lit.geometry.dispose(); if (!h.value) { this.lit.material.opacity = 0; return; } const [a, b] = h.ring, bull = h.n === 25, t0 = bull ? 0 : Math.PI / 2 - (h.i * 18 + 9) * Math.PI / 180; this.lit.geometry = new T.RingGeometry(a, b, bull ? 48 : 12, 1, t0, bull ? 7 : Math.PI / 10); this.lit.material.opacity = 0.95; }
+  /** Lights up a double ('D16') or the bull for a few seconds, or null to stop. */
+  mark(name, secs = 5) {
+    const m = this.target; if (!name) { m.until = m.left = 0; return; } const bull = name === 'Bull', i = bull ? 0 : ORDER.indexOf(+name.slice(1)), a = i * Math.PI / 10, r = bull ? 0 : (RAD.d0 + RAD.d1) / 2; m.glow.material.map = this.puff; m.glow.material.needsUpdate = true;
+    if (m.name !== name) { m.bed.geometry.dispose(); m.bed.geometry = bull ? new T.CircleGeometry(RAD.bull + 0.0008, 32) : new T.RingGeometry(RAD.d0 - 0.001, RAD.d1 + 0.0025, 14, 1, Math.PI / 2 - a - Math.PI / 20, Math.PI / 10); m.name = name; } for (const n of ['glow', 'ping']) { m[n].position.x = Math.sin(a) * r; m[n].position.y = Math.cos(a) * r; }
+    const now = performance.now(); if (now >= m.until) m.since = now; m.until = Math.max(m.until, now + secs * 1000); m.left = (m.until - now) / 1000;
+  }
   clearDarts() { for (const d of this.darts) { d.out = 0; } }
   slatesOn(on) { for (const o of this.slates) o.chalk.visible = on; }
   ready(on) { this.mine.g.visible = on; }
@@ -135,6 +144,9 @@ export class Scene {
     const glow = this.crowd ? (o.held ? 0.05 : 0.16 + this.party * 0.2) : 0; this.spots.forEach((m, i) => { const q = this.t * (0.35 + this.party * 0.45) + i * 2.1; m.position.x = Math.sin(q) * 0.85; m.position.y = Math.cos(q * 0.77 + i) * 0.6; m.material.opacity += (glow - m.material.opacity) * k(3); }); this.held += ((o.held ? 1 : o.near * 0.3) - this.held) * k(9); this.push += ((o.held ? o.push : 0) - this.push) * k(18);
     this.aim.x += (o.aim.x - this.aim.x) * k(20); this.aim.y += (o.aim.y - this.aim.y) * k(20); this.dot.position.x = this.aim.x; this.dot.position.y = this.aim.y;
     this.dot.material.opacity += ((o.held ? 1 : 0) - this.dot.material.opacity) * k(12); const sc = 1 + (1 - this.dot.material.opacity) * 1.4; this.dot.scale.setScalar(sc); this.lit.material.opacity *= Math.exp(-1.5 * dt); this.halo.material.opacity = 0.3 + 0.015 * Math.sin(this.t * 2.1);
+    const m = this.target; const now = performance.now(), age = (now - m.since) / 1000; m.left = Math.max(0, (m.until - now) / 1000); const on = clamp(m.left / 0.5, 0, 1), beat = 0.5 + 0.5 * Math.cos(age * 7), q1 = (age / 1.15) % 1; m.bed.visible = m.glow.visible = m.ping.visible = on > 0;
+    if (on > 0) { m.bed.material.opacity = on * (0.35 + 0.65 * beat); m.glow.material.opacity = on * (0.3 + 0.55 * beat); m.ping.scale.setScalar(mix(3.4, 1, soft(Math.min(1, q1 * 1.35)))); m.ping.material.opacity = on * Math.min(1, q1 * 5) * (1 - soft(clamp((q1 - 0.75) * 4, 0, 1))) * 0.95; }
+    this.slide = (this.slide || 0) + ((o.slide || 0) - (this.slide || 0)) * k(26);
     // The dart in your hand
     const p = this.hold(); this.point(this.mine, p, V(this.aim.x, this.aim.y + 0.12, FACE)); this.mine.roll.rotation.z += dt * (o.held ? 0.15 : 0.7);
     // The dart in the air
