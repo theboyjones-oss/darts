@@ -14,11 +14,9 @@ def room(x,sr,w=.5):
     o=np.zeros(len(x)+int(.8*sr)); o[:len(x)]=x; lo=sosfilt(butter(1,2800,fs=sr,output='sos'),x)
     for d,g in((.047,.12),(.113,.17),(.19,.11),(.28,.08),(.4,.05),(.56,.03)): k=int(d*sr); o[k:k+len(x)]+=lo*g*w
     return o/max(1,np.abs(o).max()/.95)
-H='one-hundred--aaaaaand*'; O={}
-O['n145a']=take('player-one--you-require-one-hu*'); O['n145b']=take('player-one--you-require--one-h*')
-O['held']=take(H,.28,2.95); sr=O['held'][1]
-O['longer']=(np.concatenate([slow(take(H,a,b)[0],sr,f) for a,b,f in((.28,1.2,1.12),(1.2,1.72,1.5),(1.74,2.95,1.55))]),sr)
-O['shout']=take('one-hundred-and-eighty----one*',4.18,6.32); O['words']=take('wuuuuun*',.48,4.66); O['rise']=take('one-hundred-and-eighteeee*',3.33,4.78)
+O={'n145':take('player-one--you-require-one-hu*')}
+# ten whole takes of the 180, nothing stretched or joined; three were said after a lead-in, which is cut off
+for i,(k,a) in enumerate((('343c',0),('c0f0',0),('215c',0),('34f7',0),('0790',1.5),('bc9d',.2),('9518',1.48),('8565',0),('0b49',1.62),('ca33',.15)),1): O[f'e{i}']=take(f'*-{k}*',a)
 if __name__=='__main__':
     for k,(x,sr) in O.items():
         y=room(level(x,sr),sr); sf.write(f'/tmp/d/{k}.wav',y,sr); subprocess.run(['ffmpeg','-v','error','-y','-i',f'/tmp/d/{k}.wav','-b:a','96k',f'{OUT}/{k}.mp3'],check=True)
