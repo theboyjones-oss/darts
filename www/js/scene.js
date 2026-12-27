@@ -108,7 +108,7 @@ export class Scene {
   /** Where your dart floats, in front of you and below the board. */
   hold() {
     const d = 0.74, h = this.see.h / 2 * d / EYE, w = this.see.w / 2 * d / EYE, up = this.held, side = this.tall ? 0.04 : 0.17;   // clear of Dave, who stands bottom right
-    return V(w * side + this.aim.x * 0.1, -h * (this.tall ? mix(1.0, 0.57, up) : mix(1.15, 0.58, up)) + this.aim.y * 0.1 + Math.sin(this.t * 1.7) * 0.0012 + h * 0.42 * (this.slide || 0), EYE - d + clamp(this.push, -0.22, 0.16) * 0.55 - 0.05 - 0.16 * (this.slide || 0));
+    return V(w * side + this.aim.x * 0.1, -h * (this.tall ? mix(1.0, 0.57, up) : mix(1.15, 0.58, up)) + this.aim.y * 0.1 + Math.sin(this.t * 1.7) * 0.0012, EYE - d + clamp(this.push, -0.22, 0.16) * 0.55 - 0.05);
   }
   point(o, from, to) { o.g.position.copy(from); o.g.up.set(0, 1, 0); o.g.lookAt(from.x * 2 - to.x, from.y * 2 - to.y, from.z * 2 - to.z); }
 
@@ -146,7 +146,6 @@ export class Scene {
     this.dot.material.opacity += ((o.held ? 1 : 0) - this.dot.material.opacity) * k(12); const sc = 1 + (1 - this.dot.material.opacity) * 1.4; this.dot.scale.setScalar(sc); this.lit.material.opacity *= Math.exp(-1.5 * dt); this.halo.material.opacity = 0.3 + 0.015 * Math.sin(this.t * 2.1);
     const m = this.target; const now = performance.now(), age = (now - m.since) / 1000; m.left = Math.max(0, (m.until - now) / 1000); const on = clamp(m.left / 0.5, 0, 1), beat = 0.5 + 0.5 * Math.cos(age * 7), q1 = (age / 1.15) % 1; m.bed.visible = m.glow.visible = m.ping.visible = on > 0;
     if (on > 0) { m.bed.material.opacity = on * (0.35 + 0.65 * beat); m.glow.material.opacity = on * (0.3 + 0.55 * beat); m.ping.scale.setScalar(mix(3.4, 1, soft(Math.min(1, q1 * 1.35)))); m.ping.material.opacity = on * Math.min(1, q1 * 5) * (1 - soft(clamp((q1 - 0.75) * 4, 0, 1))) * 0.95; }
-    this.slide = (this.slide || 0) + ((o.slide || 0) - (this.slide || 0)) * k(26);
     // The dart in your hand
     const p = this.hold(); this.point(this.mine, p, V(this.aim.x, this.aim.y + 0.12, FACE)); this.mine.roll.rotation.z += dt * (o.held ? 0.15 : 0.7);
     // The dart in the air

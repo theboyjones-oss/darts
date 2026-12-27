@@ -3,7 +3,6 @@ import { Tracker } from './tracker.js';
 import { DartHand, PAR, drift, median, clamp } from './hand.js';
 import { hit, Match } from './board.js';
 import { Dave } from './dave.js';
-import { Slide } from './touch.js';
 import { showHit, hideHit } from './smoke.js';
 import { sfx, sound, wake, loadSounds, crowd, caller, sleep } from './sound.js';
 
@@ -109,7 +108,7 @@ function put(a, b) { const h = $('#hint'); if (!a) return h.classList.remove('on
 function say(p, ms) { sayUntil = performance.now() + ms; put(...p); }
 function hint() {
   const now = performance.now(); if (G.mode !== 'play') return; if (G.wait) { sayUntil = 0; return put(''); } if (now < sayUntil) return;
-  if (G.finger) return hand.state === 'held' ? put('Slide up to throw', G.throws < 6 ? 'A quick slide, then let go' : '') : put(duo() && !G.again ? NAMES[G.who] + ': press and hold' : 'Press and hold', G.again ? 'to play again' : 'then slide to aim');
+  if (G.finger) return hand.state === 'held' ? put('Flick up and let go', '') : put(duo() && !G.again ? NAMES[G.who] + ': press and hold' : 'Press and hold', G.again ? 'to play again' : 'then slide to aim');
   if (hand.state === 'held') return G.throws < 4 || G.warm ? put('Throw!', 'Hand back, then forward, and open your fingers') : put('');
   const me = duo() ? NAMES[G.who] + ': ' : '', low = t => me ? me + t[0].toLowerCase() + t.slice(1) : t;
   if (now - G.look > 700) return put(low('Raise your throwing hand'), now - G.look > 7000 ? 'More light helps, and so does a plain background' : 'Looking for you');
@@ -144,7 +143,7 @@ const STEPS = `<ol class="steps">
 <li>${I(`<path stroke="${A}" d="M20 34 54 14m0 0-10-1m10 1-5 9"/><path d="M6 24c5-6 9-8 14-8M4 40c4-2 7-3 10-3M12 54c5-2 8-5 11-9"/>`)}Throw and open your fingers</li></ol>`;
 
 function home() {
-  G.run = (G.run || 0) + 1; crowd.stop(); caller.hush(); scene.cut = 0; if (tracker) tracker.stop(); G.finger = false; scene.clearDarts(); scene.ready(false); scene.mark(null); drag = kept = null; scene.slatesOn(false); hideCall(); hideHit(); G.wait = 0; G.close = false; G.warm = null;
+  G.run = (G.run || 0) + 1; crowd.stop(); caller.hush(); scene.cut = 0; if (tracker) tracker.stop(); G.finger = false; scene.clearDarts(); scene.ready(false); scene.mark(null); scene.slatesOn(false); hideCall(); hideHit(); G.wait = 0; G.close = false; G.warm = null;
   mode('page', `<h1>Darts</h1><p>Throw with your real hand. The camera does the rest.</p>${STEPS}<div class="opts">${pick('kind', 'Game', G.kind, [['free', 'Practice'], ['301', '301'], ['501', '501']])}${pick('two', 'Players', G.two ? '2' : '1', [['1', 'One'], ['2', 'Two']])}${pick('dbl', 'Finish on', G.opt.double ? 'y' : 'n', [['y', 'A double'], ['n', 'Any number']])}</div><button class="go" id="go">Start</button><button class="alt" id="fin">Play by touch or mouse</button><p class="note">Stand the screen at about head height, 1 to 3 metres away. The camera picture never leaves this device.</p>`);
   const how = () => { for (const e of [$('#two'), $('#dbl')]) e.hidden = G.kind === 'free'; }; how(); onPick('kind', v => { G.kind = v; store.set('kind', v); how(); }); onPick('two', v => { G.two = v === '2'; store.set('two', G.two); }); onPick('dbl', v => { G.opt.double = v === 'y'; store.set('opt', G.opt); }); $('#go').onclick = start; $('#fin').onclick = byFinger;
 }
@@ -180,16 +179,15 @@ $('#gear').onclick = menu;
 addEventListener('keydown', e => { if (e.key === 'Escape' && G.mode === 'play') menu(); });
 
 /* ---------- touch and mouse ---------- */
-let drag = null, kept = null;
-view.addEventListener('pointerdown', e => {
-  if (G.mode !== 'play' || !G.finger || G.wait) return; if (G.again) return begin(); wake(); drag = new Slide(e.timeStamp, e.clientX, e.clientY, innerHeight, scene.see.h / innerHeight * 1.1, kept || undefined); kept = null;
-  try { view.setPointerCapture(e.pointerId); } catch { /* fine */ } hand.state = 'held'; hand.aim = drag.aim; hand.push = 0; sayUntil = 0; sfx.grab(); hideCall(); hint(); spot(2.4);
+let drag = null;
+view.addEventListener('pointerdown', e => { if (G.mode !== 'play' || !G.finger || G.wait) return; if (G.again) return begin(); wake(); drag = { x: e.clientX, y: e.clientY, h: [{ t: e.timeStamp, y: e.clientY, ax: 0, ay: 0 }] }; try { view.setPointerCapture(e.pointerId); } catch { /* fine */ } hand.state = 'held'; hand.aim = { x: 0, y: 0 }; hand.push = 0; sfx.grab(); hideCall(); hint(); spot(2.4); });
+view.addEventListener('pointermove', e => {
+  if (!drag) return; const k = scene.see.h / innerHeight * 1.1, h = drag.h, l = h[h.length - 1], dt = Math.max(1, e.timeStamp - l.t), v = Math.hypot(e.clientX - drag.x, e.clientY - drag.y) / dt / innerHeight * 1000, f = v > 1.1 ? 0 : 1;
+  hand.aim.x = clamp(hand.aim.x + (e.clientX - drag.x) * k * f, -0.28, 0.28); hand.aim.y = clamp(hand.aim.y - (e.clientY - drag.y) * k * f, -0.28, 0.28); drag.x = e.clientX; drag.y = e.clientY; h.push({ t: e.timeStamp, y: e.clientY, ax: hand.aim.x, ay: hand.aim.y }); while (h.length > 2 && e.timeStamp - h[0].t > 400) h.shift();
 });
-view.addEventListener('pointermove', e => { if (drag) { drag.move(e.timeStamp, e.clientX, e.clientY); hand.aim = drag.aim; } });
 const lift = e => {
-  if (!drag) return; const d = drag, o = e.type === 'pointercancel' ? { why: 'still' } : d.end(e.timeStamp); drag = null; hand.state = 'open';
-  if (o.why) { kept = d.aim; return say(o.why === 'short' ? ['Slide further', 'A quick slide up the screen, then let go'] : ['No throw there', 'Slide quickly up the screen, then let go'], 2200); }
-  const r = { x: d.aim.x, y: d.aim.y, speed: par() * clamp((o.speed / 2.2) ** 0.7, 0.7, 1.4) }; loose(r); settle(r);
+  if (!drag) return; const h = drag.h, up = o => (o.y - e.clientY) / Math.max(16, e.timeStamp - o.t) / innerHeight * 1000, a = h.filter(o => e.timeStamp - o.t < 260).reduce((p, o) => up(o) > up(p) ? o : p, h[h.length - 1]), v = up(a), w = h.filter((o, i) => o.t <= a.t && (!i || (h[i - 1].y - o.y) / Math.max(1, o.t - h[i - 1].t) / innerHeight * 1000 < 0.35)).pop() || h[0]; drag = null; hand.state = 'open';
+  if (e.type === 'pointercancel' || v < 0.35) return say(['No throw there', 'Flick upwards as you let go'], 1500); const r = { x: w.ax, y: w.ay, speed: par() * clamp(v / 2.2, 0.65, 1.5) }; loose(r); settle(r);
 };
 view.addEventListener('pointerup', lift); view.addEventListener('pointercancel', lift);
 
@@ -205,7 +203,7 @@ let was = 0;
 function tick(now) {
   requestAnimationFrame(tick); if (G.hold) return; const dt = (now - was) / 1000; was = now; const held = !!hand && hand.state === 'held' && G.mode === 'play';
   if (held !== G.was) { G.was = held; if (G.mode === 'play') crowd.hum(held ? 0.28 : 1, held ? 0.6 : 0.25); }
-  body.classList.toggle('held', held); emcee(now, dt); scene.frame({ dt, held, push: held ? hand.push : 0, slide: drag ? drag.far : 0, near: hand && !G.wait ? hand.near : 0, aim: held ? hand.aim : hand && hand.state === 'after' ? hand.aim : { x: 0, y: 0 }, close: G.close, wild: G.kick || (held || G.mode !== 'play' ? 0 : 0.42) }); G.kick = 0;
+  body.classList.toggle('held', held); emcee(now, dt); scene.frame({ dt, held, push: held ? hand.push : 0, near: hand && !G.wait ? hand.near : 0, aim: held ? hand.aim : hand && hand.state === 'after' ? hand.aim : { x: 0, y: 0 }, close: G.close, wild: G.kick || (held || G.mode !== 'play' ? 0 : 0.42) }); G.kick = 0;
   if (G.mode === 'play') { hint(); if (!G.finger) drawPip(now); }
 }
 addEventListener('resize', () => scene.resize());
