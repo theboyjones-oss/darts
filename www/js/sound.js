@@ -20,7 +20,7 @@ const got = {}, NAMES = ['murmur', 'cheer1', 'cheer2', 'cheer3', 'big1', 'big2',
 const fetched = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u); return r; };
 /** Fetches everything once, after the first tap. The game plays on without them if they don't arrive. */
 export function loadSounds() {
-  if (!ac || loading) return loading || Promise.resolve(); room = ac.createGain(); room.gain.value = 1; room.connect(out); desk = ac.createGain(); desk.gain.value = 1.15; meter = ac.createAnalyser(); meter.fftSize = 512; wave = new Uint8Array(512); desk.connect(meter); meter.connect(ac.destination);
+  if (!ac || loading) return loading || Promise.resolve(); room = ac.createGain(); room.gain.value = 0.35; room.connect(out); desk = ac.createGain(); desk.gain.value = 1.15; meter = ac.createAnalyser(); meter.fftSize = 512; wave = new Uint8Array(512); desk.connect(meter); meter.connect(ac.destination);
   loading = Promise.all([(async () => { const [ix, all] = await Promise.all([fetched('sound/caller.json').then(r => r.json()), fetched('sound/caller.mp3').then(r => r.arrayBuffer())]); clips = { ix, all }; })().catch(e => console.warn(e)), ...NAMES.map(async n => { try { got[n] = await ac.decodeAudioData(await (await fetched(`sound/${n}.mp3`)).arrayBuffer()); } catch (e) { console.warn(e); } })]); return loading;
 }
 const LOUD = { off: 0, quiet: 0.4, on: 1 }, last = {};
