@@ -7,11 +7,11 @@
 *{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:#12061f;color:#fff;font:700 18px/1.2 "Barlow Condensed","Arial Narrow",sans-serif}
 #view{position:fixed;left:0;top:0;width:100%;height:var(--h,60vh)}
 #dave{position:fixed;left:50%;bottom:var(--b,236px);width:min(74vw,46vh);transform:translateX(-50%);filter:drop-shadow(0 8px 0 rgba(30,27,75,.35))}#dave svg{display:block;width:100%;overflow:visible}
-#panel{position:fixed;left:0;right:0;bottom:0;padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px));background:#1E1B4B;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;border-top:5px solid #FFD23F}
+#panel{position:fixed;left:0;right:0;bottom:0;padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px));background:#1E1B4B;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;border-top:5px solid #FFD23F}
 h1{font-size:22px;grid-column:1/-1;line-height:1}button{font:inherit;min-height:50px;border-radius:14px;border:3px solid #fff;background:#fff;color:#1E1B4B;cursor:pointer;padding:4px 10px}button.on{background:#FFD23F;border-color:#FFD23F}
-button:first-of-type,#noise{grid-column:1/-1}.ten{margin-top:4px}.line+.line,.ten+.line{font-size:26px}#noise{background:transparent;color:#fff;border-color:rgba(255,255,255,.4);}:focus-visible{outline:4px solid #7dd3fc}
+#noise{grid-column:1/-1}#noise{background:transparent;color:#fff;border-color:rgba(255,255,255,.4);}:focus-visible{outline:4px solid #7dd3fc}
 #say{position:fixed;left:50%;transform:translateX(-50%) scale(.9);top:max(16px,env(safe-area-inset-top,0px));width:min(92vw,620px);text-align:center;background:#fff;color:#1E1B4B;border:5px solid #1E1B4B;border-radius:22px;padding:12px 18px;font-size:clamp(22px,5.6vw,38px);line-height:1.05;opacity:0;transition:.18s}#say.on{opacity:1;transform:translateX(-50%)}
-@media(min-aspect-ratio:1/1){#panel{grid-template-columns:repeat(10,minmax(0,1fr))}#dave{width:min(50vw,56vh)}}
+@media(min-aspect-ratio:1/1){#panel{grid-template-columns:repeat(6,minmax(0,1fr))}#dave{width:min(50vw,56vh)}}
 </style></head><body>
 <canvas id="view" aria-label="A cheering cartoon crowd in fancy dress"></canvas><div id="say" role="status"></div><div id="dave"></div>
 <div id="panel"></div><script src="try.js"></script></body></html>
