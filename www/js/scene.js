@@ -81,7 +81,7 @@ export class Scene {
     const see = this.tall ? Math.max(0.66 / a, 1.08) : Math.max(0.68, 1.06 / a); this.fov = 2 * Math.atan(see / 2 / EYE) * 180 / Math.PI; this.see = { h: see, w: see * a }; if (this.arena) { this.arena.size(a); this.backs.fit(this.see, EYE); }
     if (!this.slates) return; const [A, B] = this.slates, put = (o, kind, x, y, w, h) => { o.g.position.x = x; o.g.position.y = y; o.frame.material.map = this.art[kind]; o.frame.material.needsUpdate = true; o.frame.scale.set(w, h, 1); o.chalk.scale.set(w * 0.9, h * 0.88, 1); o.back.scale.set(w * 1.35, h * 1.4, 1); o.size = [w, h]; };
     if (this.tall) { const up = 0.03, room = see / 2 - 0.315 + up, H = Math.min(room - 0.05, this.see.w * 0.92 * 0.36 / 0.82, 0.3), y = 0.325 + H / 2 + Math.max(0, room - H - 0.12) * 0.3; put(A, 'wide', 0, y, H * 0.82 / 0.36, H); A.g.visible = true; B.g.visible = false; this.lift = up; }
-    else { const room = see * a / 2 - 0.315, W = clamp(room * 0.86, 0.12, 0.27), x = 0.315 + Math.min(room / 2, W * 0.75), vis = room > 0.13; put(A, 'tall', -x, 0.035, W, W * 0.62 / 0.38); put(B, 'tall', x, 0.035, W, W * 0.62 / 0.38); A.g.visible = B.g.visible = vis; this.lift = 0; }
+    else { const room = see * a / 2 - 0.315, W = clamp(room * 0.86, 0.12, 0.27), x = 0.315 + Math.min(room / 2, W * 0.75), vis = room > 0.13; put(A, 'tall', -x, 0.075, W, W * 0.62 / 0.38); put(B, 'tall', x, 0.075, W, W * 0.62 / 0.38); A.g.visible = B.g.visible = vis; this.lift = 0; }
     this.narrow = !this.tall && !A.g.visible; if (this.last) this.write(this.last);
   }
 
@@ -104,7 +104,7 @@ export class Scene {
 
   /** Where your dart floats, in front of you and below the board. */
   hold() {
-    const d = 0.74, h = this.see.h / 2 * d / EYE, w = this.see.w / 2 * d / EYE, up = this.held, side = this.tall ? 0.42 : 0.3;
+    const d = 0.74, h = this.see.h / 2 * d / EYE, w = this.see.w / 2 * d / EYE, up = this.held, side = this.tall ? 0.04 : 0.17;   // clear of Dave, who stands bottom right
     return V(w * side + this.aim.x * 0.1, -h * (this.tall ? mix(1.0, 0.57, up) : mix(1.15, 0.58, up)) + this.aim.y * 0.1 + Math.sin(this.t * 1.7) * 0.0012, EYE - d + clamp(this.push, -0.22, 0.16) * 0.55 - 0.05);
   }
   point(o, from, to) { o.g.position.copy(from); o.g.up.set(0, 1, 0); o.g.lookAt(from.x * 2 - to.x, from.y * 2 - to.y, from.z * 2 - to.z); }

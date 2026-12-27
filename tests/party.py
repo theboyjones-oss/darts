@@ -12,7 +12,7 @@ if len(sys.argv)<2 or 'look' in sys.argv:
         def shot(n): f=f'/tmp/t/p_{name}_{n}.jpg'; pg.screenshot(path=f,type='jpeg',quality=88); k.append(f)
         E(FR,[4,{}]); shot('home'); E("""()=>{DT.G.mode='x';document.body.className='play hand';const m=DT.scene;m.slatesOn(true);m.write({label:'To go',big:'121',small:'T20  T7  D20',visit:['T20','20',''],sum:80});m.ready(true)}""")
         E(FR,[40,dict(held=True,aim=dict(x=.02,y=.09))]); shot('aim'); E("""()=>{document.querySelector('#mc').className='on';}"""); E('DT.scene.rain()'); E(FR,[45,dict(wild=2)]); time.sleep(1.5); shot('call')
-        E("""()=>{const c=document.querySelector('#call');c.className='stay big';c.children[0].textContent='180';c.children[1].textContent='One hundred and eighty!';document.querySelector('#mc').className='on big';DT.scene.cheer(9,2,true)}"""); E(FR,[60,{}]); time.sleep(1.5); shot('180')
+        E("""()=>{const c=document.querySelector('#call');c.className='stay big';c.children[0].textContent='180';c.children[1].textContent='One hundred and eighty!';document.querySelector('#mc').className='on';DT.scene.cheer(9,2,true)}"""); E(FR,[60,{}]); time.sleep(1.5); shot('180')
         print(name,pg.errs[:4],pg.out); b.close(); im=[Image.open(f) for f in k]; o=Image.new('RGB',(w*4,h) if t else (w*2,h*2)); [o.paste(i,((j%(4 if t else 2))*w,0 if t else j//2*h)) for j,i in enumerate(im)]; o.save(f'/tmp/t/party_{name}.jpg',quality=88)
 if len(sys.argv)<2 or 'game' in sys.argv:
   with sync_playwright() as p:
