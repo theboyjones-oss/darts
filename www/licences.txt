@@ -3,5 +3,5 @@ Darts uses:
   Changed: the usage statistics address was removed.
 - three.js, by the three.js authors. MIT License: https://github.com/mrdoob/three.js/blob/dev/LICENSE
 - Barlow Condensed, by The Barlow Project Authors, and Cabin Sketch, by The Cabin Project Authors. SIL Open Font License 1.1: https://openfontlicense.org
-- The caller's voice is computer-made, with Kokoro by hexgrad (Apache License 2.0) and Pocket TTS by Kyutai (CC BY 4.0: https://creativecommons.org/licenses/by/4.0/), then reshaped.
+- Dave's voice is computer-made, with Qwen3-TTS by the Qwen team (Apache License 2.0) in Voicebox (MIT License).
 - Crowd recordings from OpenGameArt, all public domain (CC0), remixed: "Crowd Shouting/Speaking Ambience" by StarNinjas, "Fireworks With Applause Happy People" by Almitory, "Applause in a large hall or church" by eXpl0it3r, and an applause and a crowd clip from the game-sound-effects collection.
