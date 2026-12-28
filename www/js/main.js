@@ -85,7 +85,7 @@ async function visit(r) {
 /** "Player one, you require 121", but only when it can be finished with these three darts. */
 function needs() { const m = G.match; if (m.down && m.out) later(350, () => { if (hand.state !== 'held' && !G.wait) caller.say('r' + m.left, G.who); }); }
 const later = (ms, f) => { const id = G.run; setTimeout(() => { if (G.run === id) f(); }, ms); };
-const buzz = k => { if (N) N.haptic(k); };
+const buzz = k => { if (N && !G.finger) N.haptic(k); };
 
 function chalk() {
   const m = G.match, names = m ? m.visit.map(h => h.short) : [];
@@ -144,7 +144,7 @@ const STEPS = `<ol class="steps">
 
 function home() {
   G.run = (G.run || 0) + 1; crowd.stop(); caller.hush(); scene.cut = 0; if (tracker) tracker.stop(); G.finger = false; scene.clearDarts(); scene.ready(false); scene.mark(null); scene.slatesOn(false); hideCall(); hideHit(); G.wait = 0; G.close = false; G.warm = null;
-  mode('page', `<h1>Darts</h1><p>Throw with your real hand. The camera does the rest.</p>${STEPS}<div class="opts">${pick('kind', 'Game', G.kind, [['free', 'Practice'], ['301', '301'], ['501', '501']])}${pick('two', 'Players', G.two ? '2' : '1', [['1', 'One'], ['2', 'Two']])}${pick('dbl', 'Finish on', G.opt.double ? 'y' : 'n', [['y', 'A double'], ['n', 'Any number']])}</div><button class="go" id="go">Start</button><button class="alt" id="fin">Play by touch or mouse</button><p class="note">Stand the screen at about head height, 1 to 3 metres away. The camera picture never leaves this device.</p>`);
+  mode('page', `<h1>Darts</h1><p>Throw with your real hand. The camera does the rest.</p>${STEPS}<div class="opts">${pick('kind', 'Game', G.kind, [['free', 'Practice'], ['301', '301'], ['501', '501']])}${pick('two', 'Players', G.two ? '2' : '1', [['1', 'One'], ['2', 'Two']])}${pick('dbl', 'Finish on', G.opt.double ? 'y' : 'n', [['y', 'A double'], ['n', 'Any number']])}</div><button class="go" id="go">Start</button><button class="alt" id="fin">Play by touch or mouse</button><p class="note">${N ? 'Version ' + N.version() + '. ' : ''}Stand the screen at about head height, 1 to 3 metres away. The camera picture never leaves this device.</p>`);
   const how = () => { for (const e of [$('#two'), $('#dbl')]) e.hidden = G.kind === 'free'; }; how(); onPick('kind', v => { G.kind = v; store.set('kind', v); how(); }); onPick('two', v => { G.two = v === '2'; store.set('two', G.two); }); onPick('dbl', v => { G.opt.double = v === 'y'; store.set('opt', G.opt); }); $('#go').onclick = start; $('#fin').onclick = byFinger;
 }
 function play() { G.look = 0; fresh(); scene.cut = 0; scene.slatesOn(true); newHand(); mode('play'); if (!G.finger && !G.par) { begin(); G.warm = []; G.first = 1; turn(0); chalk(); say(['Three warm-up throws', 'Throw naturally so the game learns your strength'], 4200); } else begin(); }
@@ -179,14 +179,20 @@ $('#gear').onclick = menu;
 addEventListener('keydown', e => { if (e.key === 'Escape' && G.mode === 'play') menu(); });
 
 /* ---------- touch and mouse ---------- */
+/* In the app the game fills the whole phone, where a browser's own bars leave it about four fifths of the height, and drawing
+   that much can hold up the finger's readings. So the app measures a flick against the browser's height, and takes every reading
+   the phone made, not just one a frame. That makes a flick feel the same in both. */
+const tall = () => innerHeight * (N ? 0.8 : 1), readings = e => { const l = N && e.getCoalescedEvents ? e.getCoalescedEvents() : []; return l.length ? l : [e]; };
 let drag = null;
 view.addEventListener('pointerdown', e => { if (G.mode !== 'play' || !G.finger || G.wait) return; if (G.again) return begin(); wake(); drag = { x: e.clientX, y: e.clientY, h: [{ t: e.timeStamp, y: e.clientY, ax: 0, ay: 0 }] }; try { view.setPointerCapture(e.pointerId); } catch { /* fine */ } hand.state = 'held'; hand.aim = { x: 0, y: 0 }; hand.push = 0; sfx.grab(); hideCall(); hint(); spot(2.4); });
-view.addEventListener('pointermove', e => {
-  if (!drag) return; const k = scene.see.h / innerHeight * 1.1, h = drag.h, l = h[h.length - 1], dt = Math.max(1, e.timeStamp - l.t), v = Math.hypot(e.clientX - drag.x, e.clientY - drag.y) / dt / innerHeight * 1000, f = v > 1.1 ? 0 : 1;
-  hand.aim.x = clamp(hand.aim.x + (e.clientX - drag.x) * k * f, -0.28, 0.28); hand.aim.y = clamp(hand.aim.y - (e.clientY - drag.y) * k * f, -0.28, 0.28); drag.x = e.clientX; drag.y = e.clientY; h.push({ t: e.timeStamp, y: e.clientY, ax: hand.aim.x, ay: hand.aim.y }); while (h.length > 2 && e.timeStamp - h[0].t > 400) h.shift();
+view.addEventListener('pointermove', m => {
+  if (drag) for (const e of readings(m)) {
+    const k = scene.see.h / innerHeight * 1.1, h = drag.h, l = h[h.length - 1], dt = Math.max(1, e.timeStamp - l.t), v = Math.hypot(e.clientX - drag.x, e.clientY - drag.y) / dt / tall() * 1000, f = v > 1.1 ? 0 : 1;
+    hand.aim.x = clamp(hand.aim.x + (e.clientX - drag.x) * k * f, -0.28, 0.28); hand.aim.y = clamp(hand.aim.y - (e.clientY - drag.y) * k * f, -0.28, 0.28); drag.x = e.clientX; drag.y = e.clientY; h.push({ t: e.timeStamp, y: e.clientY, ax: hand.aim.x, ay: hand.aim.y }); while (h.length > 2 && e.timeStamp - h[0].t > 400) h.shift();
+  }
 });
 const lift = e => {
-  if (!drag) return; const h = drag.h, up = o => (o.y - e.clientY) / Math.max(16, e.timeStamp - o.t) / innerHeight * 1000, a = h.filter(o => e.timeStamp - o.t < 260).reduce((p, o) => up(o) > up(p) ? o : p, h[h.length - 1]), v = up(a), w = h.filter((o, i) => o.t <= a.t && (!i || (h[i - 1].y - o.y) / Math.max(1, o.t - h[i - 1].t) / innerHeight * 1000 < 0.35)).pop() || h[0]; drag = null; hand.state = 'open';
+  if (!drag) return; const h = drag.h, up = o => (o.y - e.clientY) / Math.max(16, e.timeStamp - o.t) / tall() * 1000, a = h.filter(o => e.timeStamp - o.t < 260).reduce((p, o) => up(o) > up(p) ? o : p, h[h.length - 1]), v = up(a), w = h.filter((o, i) => o.t <= a.t && (!i || (h[i - 1].y - o.y) / Math.max(1, o.t - h[i - 1].t) / tall() * 1000 < 0.35)).pop() || h[0]; drag = null; hand.state = 'open';
   if (e.type === 'pointercancel' || v < 0.35) return say(['No throw there', 'Flick upwards as you let go'], 1500); const r = { x: w.ax, y: w.ay, speed: par() * clamp(v / 2.2, 0.65, 1.5) }; loose(r); settle(r);
 };
 view.addEventListener('pointerup', lift); view.addEventListener('pointercancel', lift);

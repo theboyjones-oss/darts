@@ -80,7 +80,7 @@ export class Scene {
   }
 
   resize() {
-    const w = innerWidth, h = innerHeight; this.gl.setPixelRatio(Math.min(devicePixelRatio || 1, w * h > 1.2e6 ? 1.25 : 1.75)); this.gl.setSize(w, h, false); const a = w / h; this.cam.aspect = a; this.tall = a < 1;
+    const w = innerWidth, h = innerHeight; this.gl.setPixelRatio(Math.min(devicePixelRatio || 1, w * h > 1.2e6 ? 1.25 : window.Native ? 1.55 : 1.75)   /* the app has more screen to fill, so this keeps it as quick as the web version */ ); this.gl.setSize(w, h, false); const a = w / h; this.cam.aspect = a; this.tall = a < 1;
     const see = this.tall ? Math.max(0.66 / a, 1.08) : Math.max(0.68, 1.06 / a); this.fov = 2 * Math.atan(see / 2 / EYE) * 180 / Math.PI; this.see = { h: see, w: see * a }; if (this.arena) { this.arena.size(a); this.backs.fit(this.see, EYE); }
     if (!this.slates) return; const [A, B] = this.slates, put = (o, kind, x, y, w, h) => { o.g.position.x = x; o.g.position.y = y; o.frame.material.map = this.art[kind]; o.frame.material.needsUpdate = true; o.frame.scale.set(w, h, 1); o.chalk.scale.set(w * 0.9, h * 0.88, 1); o.back.scale.set(w * 1.35, h * 1.4, 1); o.size = [w, h]; };
     if (this.tall) { const up = 0.03, room = see / 2 - 0.315 + up, H = Math.min(room - 0.05, this.see.w * 0.92 * 0.36 / 0.82, 0.3), y = 0.325 + H / 2 + Math.max(0, room - H - 0.12) * 0.3; put(A, 'wide', 0, y, H * 0.82 / 0.36, H); A.g.visible = true; B.g.visible = false; this.lift = up; }

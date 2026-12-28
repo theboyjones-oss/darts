@@ -55,6 +55,8 @@ public class MainActivity extends Activity {
         web = new WebView(this);
         web.setBackgroundColor(0xFF04110C);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        web.setHapticFeedbackEnabled(false);
+        web.setOnLongClickListener(new View.OnLongClickListener() { @Override public boolean onLongClick(View v) { return true; } });   // pressing and holding is aiming
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
@@ -64,7 +66,8 @@ public class MainActivity extends Activity {
             @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets in) {
                 float d = getResources().getDisplayMetrics().density;
                 top = Math.round(in.getSystemWindowInsetTop() / d);
-                bottom = Math.round(in.getSystemWindowInsetBottom() / d);
+                bottom = 0;
+                root.setPadding(0, 0, 0, in.getSystemWindowInsetBottom());   // keeps a flick clear of the phone's own swipe-up strip, as a browser does
                 sendInsets();
                 return in.consumeSystemWindowInsets();
             }
