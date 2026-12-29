@@ -1,9 +1,10 @@
 // The eleven people you can play against: how good each one is, what they aim at, and how they move on screen.
 import { PEOPLE, person } from './players.js';
-import { ORDER } from './board.js';
+import { ORDER, hit } from './board.js';
 
-/* off: how far a dart usually strays from where it was meant to go, in metres. Easiest first. */
-export const RIVALS = [['Colin Peabody', 0.07], ['Kev Doyle', 0.056], ['Barry Holt', 0.045], ['Stan Wilkes', 0.036], ['Priya Nair', 0.029], ['Agnes McLeod', 0.0235], ['Omar Haddad', 0.019], ['Gary Stubbs', 0.0155], ['Yuki Tanaka', 0.0125], ['Margaret Bell', 0.0102], ['Joost Bakker', 0.0082]]
+/* off: how far a dart usually strays from where it was meant to go, in metres. Easiest first. All of them are good. */
+const OFF = [0.0066, 0.0063, 0.006, 0.0057, 0.0054, 0.0051, 0.0048, 0.0045, 0.0042, 0.0039, 0.0035];
+export const RIVALS = ['Colin Peabody', 'Kev Doyle', 'Barry Holt', 'Stan Wilkes', 'Priya Nair', 'Agnes McLeod', 'Omar Haddad', 'Gary Stubbs', 'Yuki Tanaka', 'Margaret Bell', 'Joost Bakker'].map((n, i) => [n, OFF[i]])
   .map(([name, off], i) => ({ ...PEOPLE.find(o => o.name === name), off, level: i + 1, first: name.split(' ')[0] }));
 
 const LEAVE = [40, 32, 36, 24, 16, 20, 8, 12, 28, 38, 34, 30, 26, 18, 22, 14, 10, 6, 4, 2];   // the doubles people like to be left on
@@ -15,8 +16,18 @@ export function target(m) {
 /** The middle of a bed such as T20, D16, 5, 25 or Bull. */
 export function middle(s) { if (s === 'Bull') return { x: 0, y: 0 }; if (s === '25') return { x: 0, y: 0.011 }; const n = +s.replace(/\D/g, ''), r = s[0] === 'T' ? 0.103 : s[0] === 'D' ? 0.166 : 0.134, a = ORDER.indexOf(n) * Math.PI / 10; return { x: Math.sin(a) * r, y: Math.cos(a) * r }; }
 const stray = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
-/** Where their next dart lands. */
-export function shoot(o, m) { const t = middle(target(m)), x = t.x + stray() * o.off, y = t.y + stray() * o.off, k = Math.min(1, 0.29 / Math.hypot(x, y)); return { x: x * k, y: y * k }; }
+/** The most darts any of them ever needs. */
+export const MOST = { 501: 15, 301: 10 };
+const BEDS = ['Bull', '25']; for (let n = 20; n; n--) BEDS.push('T' + n, String(n), 'D' + n); const worth = s => s === 'Bull' ? 50 : +s.replace(/\D/g, '') * (s[0] === 'T' ? 3 : s[0] === 'D' ? 2 : 1), out = s => /^(D|B)/.test(s), few = {};
+/** The fewest darts that can finish from each score. */
+function fewest(dbl) { if (few[dbl]) return few[dbl]; const f = [0]; for (let l = 1; l <= 501; l++) { f[l] = 99; for (const b of BEDS) { const r = l - worth(b); if (r > 0 ? f[r] < f[l] - 1 : !r && (!dbl || out(b))) f[l] = r ? f[r] + 1 : 1; } } return few[dbl] = f; }
+/** Where their next dart lands: where they aimed, give or take, but never so far out that they'd need more darts than MOST. */
+export function shoot(o, m) {
+  const t = middle(target(m)), f = fewest(m.double), left = MOST[m.kind] - m.darts - 1, near = p => ({ x: p.x + stray() * o.off, y: p.y + stray() * o.off });
+  const after = h => { const l = m.left - h.value; return !l && (!m.double || h.times === 2) ? 0 : l <= 0 || (m.double && l === 1) ? m.start : l; }, fits = (p, spare) => f[after(hit(p.x, p.y))] <= left - spare;
+  for (const spare of [left > 6 ? 2 : left > 2 ? 1 : 0, 0]) for (let i = 0; i < 40; i++) { const p = near(t); if (fits(p, spare)) return p; }
+  const b = BEDS.find(b => f[after(hit(middle(b).x, middle(b).y))] <= left); if (!b) return near(t); const c = middle(b); for (let i = 0; i < 200; i++) { const p = near(c); if (fits(p, 0)) return p; } return c;
+}
 
 const mix = (a, b, t) => a + (b - a) * t, soft = t => t * t * (3 - 2 * t);
 /* The throw: seconds, and how far the forearm has turned by then */

@@ -24,4 +24,4 @@ The signing key is private and must never be added here.
 
 ## Opponents
 
-Eleven cartoon opponents, from Colin Peabody (level 1) to Joost Bakker (level 11). Their skill is one number each in `www/js/rival.js`; `node tests/rivals.mjs` shows how well each one plays. The drawings are in `www/js/players.js`, along with nineteen more people who aren't in the game.
+Eleven cartoon opponents, from Colin Peabody (level 1) to Joost Bakker (level 11). All of them are very good: none ever needs more than 15 darts for 501, or 10 for 301 (`MOST` in `www/js/rival.js`), and how far each one strays is `OFF` in the same file; `node tests/rivals.mjs` shows how well each one plays. The drawings are in `www/js/players.js`, along with nineteen more people who aren't in the game.
