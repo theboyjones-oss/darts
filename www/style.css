@@ -52,3 +52,10 @@ select{min-height:46px;max-width:80vw;border-radius:12px;border:0;background:var
 #mc{position:fixed;right:max(4px,env(safe-area-inset-right,0px));bottom:0;height:var(--dave);aspect-ratio:200/220;transform-origin:50% 100%;transition:transform .2s;pointer-events:none;filter:drop-shadow(0 6px 16px rgba(0,0,0,.5))}#mc.on{transform:scale(1.05)}
 #mc svg{display:block;width:100%;height:100%;overflow:visible}#mc,#call{z-index:2}#gear,#sheet{z-index:3}
 [hidden]{display:none!important}
+
+/* The opponent: from the waist up on a wide screen, head to toe on a tall one */
+#rival{position:fixed;left:0;height:58vh;aspect-ratio:324/472;bottom:calc(var(--legs,.2)*-46vh);transform:translateX(-110%);transition:transform .38s cubic-bezier(.3,1.2,.5,1);pointer-events:none;z-index:2;filter:drop-shadow(0 6px 16px rgba(0,0,0,.5))}#rival svg{display:block;width:100%;height:100%;overflow:visible}
+.theirs #rival{transform:none}.theirs #cam{opacity:0!important}@media(min-aspect-ratio:1/1){.theirs #hint{left:41vh!important}}@media(max-aspect-ratio:1/1){#rival{height:26vh;bottom:var(--bot)}}
+.foe{display:flex;align-items:center;gap:.7em;border:0;border-radius:16px;background:rgba(247,239,220,.13);color:var(--cream);padding:4px 1.2em 4px 4px;cursor:pointer;text-align:left;font-size:calc(var(--u)*2.3);line-height:1.1}.foe svg{height:max(84px,calc(var(--u)*9));width:auto}.foe small{display:block;font-size:.72em;opacity:.85;margin-top:.2em}
+#foes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;width:min(100%,calc(var(--u)*88))}#foes button{border:3px solid transparent;border-radius:14px;padding:4px 2px 8px;background:#D9EBDD;color:#1E1B4B;cursor:pointer;line-height:1.05}#foes svg{display:block;width:100%;height:auto;max-height:27vh}#foes b,#foes small{display:block;font-size:max(15px,calc(var(--u)*1.75))}#foes small{font-size:max(14px,calc(var(--u)*1.45));margin-top:2px}#foes button[aria-pressed=true]{border-color:var(--brass);box-shadow:0 0 0 3px var(--brass)}
+@media(max-aspect-ratio:1/1){#foes{grid-template-columns:repeat(3,minmax(0,1fr))}}

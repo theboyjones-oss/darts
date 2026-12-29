@@ -112,8 +112,8 @@ export class Scene {
   }
   point(o, from, to) { o.g.position.copy(from); o.g.up.set(0, 1, 0); o.g.lookAt(from.x * 2 - to.x, from.y * 2 - to.y, from.z * 2 - to.z); }
 
-  /** Lets a dart go. land is where it will hit; change it with steer() while it is still in the air. */
-  throw(land, secs, done) { const d = this.dart(); this.s.add(d.g); d.from = this.mine.g.position.clone(); d.land = { ...land }; d.t = 0; d.secs = secs; d.done = done; d.spin = this.mine.roll.rotation.z; this.fly = d; this.darts.push(d); this.mine.g.visible = false; this.held = 0; return d; }
+  /** Lets a dart go. land is where it will hit; change it with steer() while it is still in the air. from: where on the screen it starts, if it isn't your own dart. */
+  throw(land, secs, done, from) { const d = this.dart(); this.s.add(d.g); d.from = from ? V(from.x, from.y, 0.5).unproject(this.cam).sub(this.cam.position).setLength(0.95).add(this.cam.position) : this.mine.g.position.clone(); d.land = { ...land }; d.t = 0; d.secs = secs; d.done = done; d.spin = this.mine.roll.rotation.z; this.fly = d; this.darts.push(d); this.mine.g.visible = false; this.held = 0; return d; }
   steer(land) { if (this.fly && this.fly.t < 0.62) this.fly.to2 = { ...land }; }
 
   stick(d) {

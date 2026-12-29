@@ -174,12 +174,16 @@ export function person(o, id = o.name.replace(/\W/g, '')) {
   v += limb(hang, long ? sleeve : skin, a) + E(X - ex + 3, sy + 112, a * 0.56, a * 0.62, skin); if (!long && !o.bare) v += limb(up, sleeve, a + 5); else if (o.bare) v += '';
   v += `<rect x="${X - 13}" y="${y0 - 22}" width="26" height="34" fill="${skin}" ${S}/>` + shirt(o, 'b' + id, body, y0, y1, s, b);
   if (fat) v += L(`M${X - b * 0.5} ${y1 - 2}Q${X} ${y1 + 11} ${X + b * 0.5} ${y1 - 2}`, INK, 3, 0.25);
-  const hx = X + s + 18 + a * 0.5, hh = y0 - 16 - a * 0.1, ax = X + Math.max(s + 24, b + 10) + a * 0.35, ay = sy + 46, arm = `M${X + sx} ${sy + 3}L${ax} ${ay}L${hx} ${hh + 14}`, dart = `<g transform="translate(${hx} ${hh}) rotate(-14)">${L('M-25 -3H-11', '#CBD5E1', 3)}${P('M-12 -7H12V1H-12Z', '#D4A017', `stroke="${INK}" stroke-width="3.500"`)}${L('M12 -3H26', INK, 4)}${P('M24 -3L32 -14H44L38 -3 44 8H32Z', '#E11D2E', `stroke="${INK}" stroke-width="3.500" stroke-linejoin="round"`)}</g>`;
-  v += L(arm, INK, a + 9) + L(arm, long ? sleeve : skin, a); if (!long && !o.bare) { const q = 0.62, d = `M${X + sx} ${sy + 3}L${X + sx + (ax - X - sx) * q} ${sy + 3 + (ay - sy - 3) * q}`; v += L(d, INK, a + 14) + L(d, sleeve, a + 5); }
-  if (o.tattoo) v += `<path d="M${(ax + hx) / 2} ${(ay + hh) / 2 + 12}q-7 -9 0 -8q7 -1 0 8z" fill="#1D4ED8" stroke="#1D4ED8" stroke-width="3"/>` + L(`M${X - ex - 11} ${sy + 72}l14 5M${X - ex - 10} ${sy + 82}l13 4`, '#1D4ED8', 4);
-  v += dart + E(hx, hh + 3, a * 0.6, a * 0.58, skin) + L(`M${hx - a * 0.3} ${hh + 1}Q${hx - 2} ${hh - 4} ${hx + a * 0.24} ${hh + 1}`, INK, 3, 0.8);
+  const hx = X + s + 18 + a * 0.5, hh = y0 - 16 - a * 0.1, ax = X + Math.max(s + 24, b + 10) + a * 0.35, ay = sy + 46, dart = `<g transform="translate(${hx} ${hh}) rotate(-14)">${L('M-25 -3H-11', '#CBD5E1', 3)}${P('M-12 -7H12V1H-12Z', '#D4A017', `stroke="${INK}" stroke-width="3.500"`)}${L('M12 -3H26', INK, 4)}${P('M24 -3L32 -14H44L38 -3 44 8H32Z', '#E11D2E', `stroke="${INK}" stroke-width="3.500" stroke-linejoin="round"`)}</g>`;
   if (o.pearls) v += [-3, -2, -1, 0, 1, 2, 3].map(i => `<circle cx="${X + i * 7}" cy="${y0 + 16 - i * i * 1.7}" r="4" fill="#FFFBEB" stroke="${INK}" stroke-width="2.500"/>`).join('');
-  v += `<g data-d="head" transform="translate(${X} ${hy}) scale(${z}) translate(-100 -95)">${head(o)}</g>`;
+  v += `<g data-d="head" data-at="translate(${X} ${hy}) | scale(${z}) translate(-100 -95)" transform="translate(${X} ${hy}) scale(${z}) translate(-100 -95)">${head(o)}</g>`;
+  // the throwing arm: the forearm turns at the elbow
+  const fore = d => `<g data-d="arm" data-at="${ax} ${ay}">${d}</g>`, A1 = `M${X + sx} ${sy + 3}L${ax} ${ay}`, A2 = `M${ax} ${ay}L${hx} ${hh + 14}`, tone = long ? sleeve : skin;
+  v += L(A1, INK, a + 9) + fore(L(A2, INK, a + 9)) + L(A1, tone, a); if (!long && !o.bare) { const q = 0.62, d = `M${X + sx} ${sy + 3}L${X + sx + (ax - X - sx) * q} ${sy + 3 + (ay - sy - 3) * q}`; v += L(d, INK, a + 14) + L(d, sleeve, a + 5); }
+  if (o.tattoo) v += L(`M${X - ex - 11} ${sy + 72}l14 5M${X - ex - 10} ${sy + 82}l13 4`, '#1D4ED8', 4);
+  v += fore(L(A2, tone, a) + (o.tattoo ? `<path d="M${(ax + hx) / 2} ${(ay + hh) / 2 + 12}q-7 -9 0 -8q7 -1 0 8z" fill="#1D4ED8" stroke="#1D4ED8" stroke-width="3"/>` : '') + `<g data-d="dart">${dart}</g><g data-d="hand">${E(hx, hh + 3, a * 0.6, a * 0.58, skin)}</g>` + L(`M${hx - a * 0.3} ${hh + 1}Q${hx - 2} ${hh - 4} ${hx + a * 0.24} ${hh + 1}`, INK, 3, 0.8));
   if (o.bow) v += P(`M${X} ${y0 + 9}L${X - 18} ${y0}V${y0 + 19}ZM${X} ${y0 + 9}L${X + 18} ${y0}V${y0 + 19}Z`, o.bow) + E(X, y0 + 9, 5, 6, o.bow);
   return `<svg class="player" viewBox="0 14 324 472" role="img" aria-label="${o.name}"><ellipse cx="${X}" cy="${foot + 1}" rx="${p + 34}" ry="8" fill="${INK}" opacity=".18"/>${v}</svg>`;
 }
+/** Just their head and shoulders. */
+export const portrait = o => person(o, 'face').replace(/viewBox="[^"]*"/, `viewBox="75 ${Math.round(462 - o.h - o.t - o.f[1] * 1.6 - 24)} 150 150"`);
