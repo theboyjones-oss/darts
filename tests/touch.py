@@ -6,9 +6,9 @@ with sync_playwright() as p:
     pg.click('#kind [data-v="301"]'); pg.click('#fin'); ok('301 on',E("DT.G.match.left")==301)
     def throw(dx,dy):
         pg.wait_for_function("!DT.G.wait",timeout=20000); E('''([dx,dy])=>{const v=document.querySelector('#view');let t=performance.now(),y=300,x=160;const f=(k)=>{const e=new PointerEvent(k,{clientX:x,clientY:y,pointerId:1,bubbles:true});Object.defineProperty(e,'timeStamp',{value:t});v.dispatchEvent(e)};f('pointerdown');for(let i=1;i<=40;i++){t+=16;x=160+dx*i/40;y=300+dy*i/40;f('pointermove')}t+=300;f('pointermove');for(let i=1;i<=9;i++){t+=12;y-=2.5*i;f('pointermove')}t+=8;f('pointerup')}''',[dx,dy])
-    throw(0,0); pg.wait_for_function("DT.G.match.darts==1",timeout=9000); h=E("DT.G.match.visit[0]"); print(h['name'],E("DT.G.match.left")); ok('aims at the bull',h['n']==25)
+    throw(0,0); pg.wait_for_function("DT.G.match.darts==1",timeout=9000); h=E("DT.G.match.visit[0]"); print(h['name'],E("DT.G.match.left")); ok('starts in the 1, just above the 25',h['short']=='1' and h['ring'][0]<.02)
     throw(0,-50); pg.wait_for_function("DT.G.match.darts==2",timeout=9000); print(E("DT.G.match.visit[1].name"))
     E("DT.G.match.left=1;DT.G.match.start=99"); throw(0,0); pg.wait_for_function("document.querySelector('#call b').textContent=='Bust'",timeout=9000); ok('bust goes back',E("DT.G.match.left")==99); time.sleep(2.5); ok('next three',E("DT.G.match.visit.length")==0)
     pg.click('#gear'); ok('menu',E("DT.G.mode")=='page'); pg.screenshot(path='/tmp/t/menu.png'); pg.click('#back'); ok('back to game',E("DT.G.mode")=='play' and E("DT.G.match.left")==99)
-    pg.wait_for_function("!DT.G.wait"); E("DT.G.match.left=50"); throw(0,0); time.sleep(3.6); print(E("[DT.G.match.left,DT.G.match.over,document.querySelector('#call b').textContent]")); 
+    pg.wait_for_function("!DT.G.wait"); E("DT.G.match.left=50"); E("DT.throwAt(0,0)"); time.sleep(3.6); print(E("[DT.G.match.left,DT.G.match.over,document.querySelector('#call b').textContent]")); 
     pg.click('#gear'); pg.click('#quit'); ok('home',E("!!document.querySelector('#go')")); pg.click('#go'); pg.wait_for_function("DT.G.mode=='page'",timeout=20000); print(E("document.querySelector('#sheet').innerText")[:160]); print(pg.errs[:3],pg.out); b.close()

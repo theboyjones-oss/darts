@@ -200,8 +200,9 @@ addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (G.mode ==
    that much can hold up the finger's readings. So the app measures a flick against the browser's height, and takes every reading
    the phone made, not just one a frame. That makes a flick feel the same in both. */
 const tall = () => innerHeight * (N ? 0.8 : 1), readings = e => { const l = N && e.getCoalescedEvents ? e.getCoalescedEvents() : []; return l.length ? l : [e]; };
+const START = { x: 0.0124, y: 0.038 };   // a touch starts aiming in the 1, just above the 25 ring
 let drag = null;
-view.addEventListener('pointerdown', e => { if (G.mode !== 'play' || !G.finger || G.wait || theirs()) return; if (G.again) return begin(); wake(); drag = { x: e.clientX, y: e.clientY, h: [{ t: e.timeStamp, y: e.clientY, ax: 0, ay: 0 }] }; try { view.setPointerCapture(e.pointerId); } catch { /* fine */ } hand.state = 'held'; hand.aim = { x: 0, y: 0 }; hand.push = 0; sfx.grab(); hideCall(); hint(); spot(2.4); });
+view.addEventListener('pointerdown', e => { if (G.mode !== 'play' || !G.finger || G.wait || theirs()) return; if (G.again) return begin(); wake(); drag = { x: e.clientX, y: e.clientY, h: [{ t: e.timeStamp, y: e.clientY, ax: START.x, ay: START.y }] }; try { view.setPointerCapture(e.pointerId); } catch { /* fine */ } hand.state = 'held'; hand.aim = { ...START }; Object.assign(scene.aim, START); hand.push = 0; sfx.grab(); hideCall(); hint(); spot(2.4); });
 view.addEventListener('pointermove', m => {
   if (drag) for (const e of readings(m)) {
     const k = scene.see.h / innerHeight * 1.1, h = drag.h, l = h[h.length - 1], dt = Math.max(1, e.timeStamp - l.t), v = Math.hypot(e.clientX - drag.x, e.clientY - drag.y) / dt / tall() * 1000, f = v > 1.1 ? 0 : 1;
