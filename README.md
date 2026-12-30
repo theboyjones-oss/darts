@@ -18,10 +18,14 @@ The camera picture is only ever looked at on the device.
 - `art/set.py`: the wall, board and slates, built in Blender. `art/toons.py`: the 36 people in the crowd. `art/fans.py`: the first crowd, no longer used
 - `sound/crowd.py`: mixes the crowd from public-domain recordings. `sound/lines.py`: cuts a long Voicebox export of Dave into lines, polishes them (`polish.py`) and checks the words. `sound/pack.py`: packs them up. `sound/caller.py`: the first caller, no longer used
 - `tests/`: made-up throws (`throws.mjs`), real tracked hands (`film.py`, `dump.py`, `replay.mjs`), the whole game played from film (`play.py`), the crowd and Dave (`party.py`), two players (`two.py`), the crowd switch and where Dave stands (`quiet.py`), touch throws (`touch.py`), the app and the web version throwing alike (`feel.py`), the lit double (`double.py`), the smoke (`smoke.py`), scoring and finishes (`board.mjs`)
-- `build.sh 12 0.12`: signed Darts.apk, version code 12, version 0.12. `bundle.sh`: the web version in `dist/`
+- `build.sh 13 0.13`: signed Darts.apk, version code 13, version 0.13. `bundle.sh`: the web version in `dist/`
 
 The signing key is private and must never be added here.
 
 ## Opponents
 
-Eleven cartoon opponents, from Colin Peabody (level 1) to Joost Bakker (level 11). All of them are very good: none ever needs more than 15 darts for 501, or 10 for 301 (`MOST` in `www/js/rival.js`), and how far each one strays is `OFF` in the same file; `node tests/rivals.mjs` shows how well each one plays. The drawings are in `www/js/players.js`, along with nineteen more people who aren't in the game.
+Eleven cartoon opponents, from Colin Peabody (level 1) to Joost Bakker (level 11). The first five are good and the other six are very good. `RIVALS` in `www/js/rival.js` holds how far each one's darts stray, and the most darts they ever need for 501 and 301. `node tests/rivals.mjs` shows how well each one plays. The drawings are in `www/js/players.js`, along with nineteen more people who aren't in the game.
+
+## World Championship
+
+A knockout for you and all eleven opponents (`www/js/cup.js`): round one, quarter-finals, semi-finals and final, every leg 501 finishing on a double. The best four opponents start in the quarter-finals. Progress is saved after every leg. `tests/cup.mjs` checks the draws, `tests/cup.py` plays a whole championship, and `tests/cuphand.py` does it by camera.

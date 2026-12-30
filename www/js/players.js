@@ -186,4 +186,4 @@ export function person(o, id = o.name.replace(/\W/g, '')) {
   return `<svg class="player" viewBox="0 14 324 472" role="img" aria-label="${o.name}"><ellipse cx="${X}" cy="${foot + 1}" rx="${p + 34}" ry="8" fill="${INK}" opacity=".18"/>${v}</svg>`;
 }
 /** Just their head and shoulders. */
-export const portrait = o => person(o, 'face').replace(/viewBox="[^"]*"/, `viewBox="75 ${Math.round(462 - o.h - o.t - o.f[1] * 1.6 - 24)} 150 150"`);
+export const portrait = (o, id = 'face') => person(o, id).replace(/viewBox="[^"]*"/, `viewBox="75 ${Math.round(462 - o.h - o.t - o.f[1] * 1.6 - 24)} 150 150"`);
