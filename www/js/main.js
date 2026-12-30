@@ -6,6 +6,7 @@ import { Dave } from './dave.js';
 import { person, portrait } from './players.js';
 import { RIVALS, Rival, shoot } from './rival.js';
 import { ROUNDS, ME, who as whois, draw, mine, versus, finish } from './cup.js';
+import { guess, add, rise } from './form.js';
 import { showHit, hideHit } from './smoke.js';
 import { sfx, sound, wake, loadSounds, crowd, caller, sleep } from './sound.js';
 
@@ -15,6 +16,7 @@ const store = {
   set(k, v) { try { const s = JSON.stringify(v); N ? N.save(k, s) : localStorage.setItem('darts_' + k, s); } catch { /* private mode */ } },
 };
 const G = { mode: 'load', finger: false, kind: store.get('kind', 'free'), side: store.get('side', store.get('two', false) ? '2' : '1'), foe: store.get('foe', 'Barry Holt'), who: 0, first: 1, wins: [0, 0], sides: [], opt: { speed: 'normal', forgive: 'normal', feel: 'normal', sound: true, crowd: 'off', caller: true, double: true, ...store.get('opt', {}) }, par: store.get('par', null), shape: store.get('shape', 0), warm: null, match: null, wait: 0, close: false, best: store.get('best', {}), miss: 0, look: 0, throws: 0 };
+G.form = store.get('form', null) || guess(G.best);   // how well player one has been doing, for the World Championship
 if (!store.get('nocrowd', false)) { G.opt.crowd = 'off'; store.set('opt', G.opt); store.set('nocrowd', true); }   // 0.5: the crowd is now something you switch on
 const tune = () => { sound.on = G.opt.sound; sound.crowd = G.opt.crowd; sound.caller = G.opt.caller; scene.crowd = G.opt.crowd !== 'off'; };
 const scene = new Scene(view); tune(); let tracker = null, hand = null;
@@ -54,7 +56,7 @@ let bowling = 0;
 function bowl(ms) {
   clearTimeout(bowling); const run = G.run, since = performance.now(), go = () => {
     if (G.run !== run || G.mode !== 'play' || G.wait || !theirs()) return; if (performance.now() - since < ms || caller.talking) return void (bowling = setTimeout(go, 100));
-    G.wait = 1; hideCall(); tension(); rival.throw(() => { if (G.run !== run) return; sfx.loose(); G.close = true; G.strength = 1; G.off = 0; scene.throw(shoot(foe(), G.match), 0.44, landed, rival.from); });
+    G.wait = 1; hideCall(); tension(); rival.throw(() => { if (G.run !== run) return; sfx.loose(); G.close = true; G.strength = 1; G.off = 0; scene.throw(shoot(G.cup ? G.cup.play : foe(), G.match), 0.44, landed, rival.from); });
   }; go();
 }
 /** The room holds its breath when the third dart could make a huge score, or this dart could win. */
@@ -77,7 +79,7 @@ function landed(d) {
 
 /** Three darts are in: the caller calls it, the crowd answers, and the next three begin. */
 async function visit(r) {
-  const run = G.run, live = () => G.run === run, m = G.match, k = m.kind, key = m.down ? k + (m.double ? 'd' : '') : k, b = G.best[key] || 0, s = r.sum, bot = !!foe() && G.who === 1; let lines, least = 1500; G.close = false;
+  const run = G.run, live = () => G.run === run, m = G.match, k = m.kind, key = m.down ? k + (m.double ? 'd' : '') : k, b = G.best[key] || 0, s = r.sum, bot = !!foe() && G.who === 1; let lines, least = 1500; G.close = false; if (m.down && !G.who && (foe() || !duo())) { G.form = add(G.form, r.bust ? 0 : s, m.visit.length); store.set('form', G.form); }
   if (r.won) {
     if (!bot && (!b || m.darts < b)) { G.best[key] = m.darts; store.set('best', G.best); } if (!party()) sfx.win(); crowd.play('roar'); if (!bot) scene.rain(); G.kick = 2; if (duo()) G.wins[G.who]++; if (G.cup) legOver(m); else call('Game shot!', duo() ? `${wins(G.who)} in ${m.darts} darts` : `${k} in ${m.darts} darts`, true, true); chalk(); scene.cheer(5.2, 2, true); G.cheer = true; lines = [(G.cup && !G.done ? 'leg' : 'win') + (G.who + 1)]; least = 4600;
   } else if (r.bust) { if (!party()) sfx.bust(); crowd.play('aww'); call('Bust', `Back to ${m.left}`); lines = ['bust']; } else {
@@ -111,7 +113,7 @@ function ready() { scene.ready(!theirs()); G.again = G.match && G.match.over; hi
 function spot(secs) { const o = !G.warm && G.match && !theirs() && G.match.out; scene.mark(o && o.length === 1 && /^(D|Bull)/.test(o[0]) ? o[0] : null, secs); }
 function again() { hand.drop(true); onward(); }
 const onward = () => G.done ? cup() : begin();
-function begin() { G.run = (G.run || 0) + 1; G.wait = 0; G.close = false; G.again = false; G.sides = [0, 1].map(() => new Match(G.cup ? '501' : G.kind, !!G.cup || G.opt.double)); G.first = duo() && !G.warm ? 1 - G.first : 0; turn(G.first); G.cheer = G.sulk = false; scene.cut = 0; crowd.settle(1.2); caller.hush(); scene.clearDarts(); hideCall(); hideHit(); chalk(); ready(); welcome(); if (G.cup && !G.warm) announce(); }
+function begin() { G.run = (G.run || 0) + 1; G.wait = 0; G.close = false; G.again = false; G.sides = [0, 1].map(() => new Match(G.cup ? '501' : G.kind, !!G.cup || G.opt.double)); G.first = duo() && !G.warm ? 1 - G.first : 0; if (G.cup) G.cup.play = rise(G.cup.foe, G.form); turn(G.first); G.cheer = G.sulk = false; scene.cut = 0; crowd.settle(1.2); caller.hush(); scene.clearDarts(); hideCall(); hideHit(); chalk(); ready(); welcome(); if (G.cup && !G.warm) announce(); }
 /** He opens every game, as soon as the sounds are in. */
 async function welcome() { const run = G.run; await loadSounds(); await sleep(250); if (G.run !== run || G.mode !== 'play') return; crowd.hum(1); if (hand.state !== 'held' && !G.throwing) { crowd.play(['cheer1', 'cheer2', 'cheer3'], 0.7); G.kick = 2; caller.say(G.warm || !G.match.down ? 'on' : 'first' + (G.who + 1)); } }
 
@@ -172,7 +174,7 @@ let faces = 0; const face = n => n === ME ? FACE : n ? portrait(whois(n), 'c' + 
 function cup() {
   leave(); G.cup = null; const c = store.get('cup', null), save = v => { store.set('cup', v); cup(); };
   if (!c) {
-    let need = '2'; mode('page', `<div id="cup">${CUP}</div><h2>World Championship</h2><p>You and all 11 opponents in a knockout. Win four matches and the trophy is yours. Every leg is 501, finishing on a double.</p>${pick('need', 'To win a match', need, [['1', 'One leg'], ['2', 'First to 2'], ['3', 'First to 3']])}<button class="go" id="make">Make the draw</button><button class="alt" id="quit">Main screen</button>`);
+    let need = '2'; mode('page', `<div id="cup">${CUP}</div><h2>World Championship</h2><p>You and all 11 opponents in a knockout. Win four matches and the trophy is yours. Every leg is 501, finishing on a double. They match their game to yours, so you’ve always got a chance.</p>${pick('need', 'To win a match', need, [['1', 'One leg'], ['2', 'First to 2'], ['3', 'First to 3']])}<button class="go" id="make">Make the draw</button><button class="alt" id="quit">Main screen</button>`);
     onPick('need', v => { need = v; }); $('#make').onclick = () => save(draw(+need)); $('#quit').onclick = home; return;
   }
   const o = versus(c), on = o && (G.finger || (tracker && tracker.stream)), first = n => n ? n === ME ? ME : whois(n).first : 'To be decided', begun = c.legs[0] + c.legs[1] > 0;

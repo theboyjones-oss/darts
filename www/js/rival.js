@@ -4,8 +4,8 @@ import { ORDER, hit } from './board.js';
 
 /* off: how far a dart usually strays from where it was meant to go, in metres. most: the most darts they ever need for 501 and for 301.
    Easiest first. The first five are good, and the other six are very good. */
-export const RIVALS = [['Colin Peabody', 0.0115, 27, 18], ['Kev Doyle', 0.0107, 25, 17], ['Barry Holt', 0.01, 24, 16], ['Stan Wilkes', 0.0093, 23, 15], ['Priya Nair', 0.0086, 21, 14],
-  ['Agnes McLeod', 0.0051, 15, 10], ['Omar Haddad', 0.0048, 15, 10], ['Gary Stubbs', 0.0045, 15, 10], ['Yuki Tanaka', 0.0042, 15, 10], ['Margaret Bell', 0.0039, 15, 10], ['Joost Bakker', 0.0035, 15, 10]]
+export const RIVALS = [['Colin Peabody', 0.0127, 29, 19], ['Kev Doyle', 0.0119, 27, 18], ['Barry Holt', 0.0111, 26, 17], ['Stan Wilkes', 0.0104, 25, 16], ['Priya Nair', 0.0096, 23, 15],
+  ['Agnes McLeod', 0.006, 16, 11], ['Omar Haddad', 0.0057, 16, 11], ['Gary Stubbs', 0.0053, 16, 11], ['Yuki Tanaka', 0.0051, 16, 11], ['Margaret Bell', 0.0047, 16, 11], ['Joost Bakker', 0.0043, 16, 11]]
   .map(([name, off, a, b], i) => ({ ...PEOPLE.find(o => o.name === name), off, most: { 501: a, 301: b }, level: i + 1, first: name.split(' ')[0] }));
 
 const LEAVE = [40, 32, 36, 24, 16, 20, 8, 12, 28, 38, 34, 30, 26, 18, 22, 14, 10, 6, 4, 2];   // the doubles people like to be left on

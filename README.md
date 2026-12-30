@@ -18,7 +18,7 @@ The camera picture is only ever looked at on the device.
 - `art/set.py`: the wall, board and slates, built in Blender. `art/toons.py`: the 36 people in the crowd. `art/fans.py`: the first crowd, no longer used
 - `sound/crowd.py`: mixes the crowd from public-domain recordings. `sound/lines.py`: cuts a long Voicebox export of Dave into lines, polishes them (`polish.py`) and checks the words. `sound/pack.py`: packs them up. `sound/caller.py`: the first caller, no longer used
 - `tests/`: made-up throws (`throws.mjs`), real tracked hands (`film.py`, `dump.py`, `replay.mjs`), the whole game played from film (`play.py`), the crowd and Dave (`party.py`), two players (`two.py`), the crowd switch and where Dave stands (`quiet.py`), touch throws (`touch.py`), the app and the web version throwing alike (`feel.py`), the lit double (`double.py`), the smoke (`smoke.py`), scoring and finishes (`board.mjs`)
-- `build.sh 13 0.13`: signed Darts.apk, version code 13, version 0.13. `bundle.sh`: the web version in `dist/`
+- `build.sh 14 0.14`: signed Darts.apk, version code 14, version 0.14. `bundle.sh`: the web version in `dist/`
 
 The signing key is private and must never be added here.
 
@@ -29,3 +29,5 @@ Eleven cartoon opponents, from Colin Peabody (level 1) to Joost Bakker (level 11
 ## World Championship
 
 A knockout for you and all eleven opponents (`www/js/cup.js`): round one, quarter-finals, semi-finals and final, every leg 501 finishing on a double. The best four opponents start in the quarter-finals. Progress is saved after every leg. `tests/cup.mjs` checks the draws, `tests/cup.py` plays a whole championship, and `tests/cuphand.py` does it by camera.
+
+In the championship, opponents play a little below the standard you've been playing at lately, and never above their own (`www/js/form.js`). That gives players of most standards about an even chance of winning it; `node tests/form.mjs` measures it. In ordinary games they always play to their own standard.
