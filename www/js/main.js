@@ -5,7 +5,7 @@ import { hit, Match } from './board.js';
 import { Dave } from './dave.js';
 import { person, portrait } from './players.js';
 import { RIVALS, Rival, shoot } from './rival.js';
-import { ROUNDS, ME, who as whois, draw, mine, versus, finish } from './cup.js';
+import { ROUNDS, ME, who as whois, draw, versus, finish } from './cup.js';
 import { guess, add, rise } from './form.js';
 import { showHit, hideHit } from './smoke.js';
 import { sfx, sound, wake, loadSounds, crowd, caller, sleep } from './sound.js';
@@ -97,7 +97,7 @@ async function visit(r) {
   hideCall(); scene.clearDarts(); m.next(); if (duo()) turn(1 - G.who); chalk(); G.wait = 0; ready(); needs();
 }
 /** "Player one, you require 121", but only when it can be finished with these three darts. */
-function needs() { const m = G.match; if (m.down && m.out) later(350, () => { if (hand.state !== 'held' && !G.wait) caller.say('r' + m.left, G.who); }); }
+function needs() { const m = G.match; if (m.down && m.out) later(350, () => { if (G.mode === 'play' && hand.state !== 'held' && !G.wait) caller.say('r' + m.left, G.who); }); }
 const later = (ms, f) => { const id = G.run; setTimeout(() => { if (G.run === id) f(); }, ms); };
 const buzz = k => { if (N && !G.finger) N.haptic(k); };
 
@@ -115,7 +115,7 @@ function again() { hand.drop(true); onward(); }
 const onward = () => G.done ? cup() : begin();
 function begin() { G.run = (G.run || 0) + 1; G.wait = 0; G.close = false; G.again = false; G.sides = [0, 1].map(() => new Match(G.cup ? '501' : G.kind, !!G.cup || G.opt.double)); G.first = duo() && !G.warm ? 1 - G.first : 0; if (G.cup) G.cup.play = rise(G.cup.foe, G.form); turn(G.first); G.cheer = G.sulk = false; scene.cut = 0; crowd.settle(1.2); caller.hush(); scene.clearDarts(); hideCall(); hideHit(); chalk(); ready(); welcome(); if (G.cup && !G.warm) announce(); }
 /** He opens every game, as soon as the sounds are in. */
-async function welcome() { const run = G.run; await loadSounds(); await sleep(250); if (G.run !== run || G.mode !== 'play') return; crowd.hum(1); if (hand.state !== 'held' && !G.throwing) { crowd.play(['cheer1', 'cheer2', 'cheer3'], 0.7); G.kick = 2; caller.say(G.warm || !G.match.down ? 'on' : 'first' + (G.who + 1)); } }
+async function welcome() { const run = G.run; await loadSounds(); await sleep(250); if (G.run !== run || G.mode !== 'play') return; crowd.hum(1); if (hand.state !== 'held' && !G.wait) { crowd.play(['cheer1', 'cheer2', 'cheer3'], 0.7); G.kick = 2; caller.say(G.warm || !G.match.down ? 'on' : 'first' + (G.who + 1)); } }
 
 /* ---------- words on screen ---------- */
 const more = (a, b, c) => G.cup ? G.done ? c : b : a;
@@ -159,7 +159,7 @@ const STEPS = `<ol class="steps">
 <li>${I(`<path stroke="${A}" d="M20 34 54 14m0 0-10-1m10 1-5 9"/><path d="M6 24c5-6 9-8 14-8M4 40c4-2 7-3 10-3M12 54c5-2 8-5 11-9"/>`)}Throw and open your fingers</li></ol>`;
 
 /** Puts everything away, ready for a page of words. */
-function leave() { G.run = (G.run || 0) + 1; clearTimeout(bowling); crowd.stop(); caller.hush(); scene.cut = 0; scene.clearDarts(); scene.ready(false); scene.mark(null); scene.slatesOn(false); hideCall(); hideHit(); G.wait = 0; G.close = false; G.warm = null; G.done = false; }
+function leave() { G.run = (G.run || 0) + 1; clearTimeout(bowling); crowd.stop(); caller.hush(); drag = null; scene.cut = 0; scene.clearDarts(); scene.ready(false); scene.mark(null); scene.slatesOn(false); hideCall(); hideHit(); G.wait = 0; G.close = false; G.warm = null; G.done = false; }
 function home() {
   leave(); if (tracker) tracker.stop(); G.finger = false; G.cup = null; const cp = store.get('cup', null);
   mode('page', `<div class="half main"><h1>Darts</h1><p class="lead">Throw with your real hand. The camera does the rest.</p><button class="go" id="go">Start</button><div class="acts"><button class="alt" id="fin">Play by touch or mouse</button><button class="alt cupgo" id="cupgo">${CUP}<span>World Championship${cp && !cp.champion && cp.out < 0 ? `<small>Carry on: ${ROUNDS[cp.round].toLowerCase()}</small>` : ''}</span></button></div><p class="note">${N ? 'Version ' + N.version() + '. ' : ''}Stand the screen at about head height, 1 to 3 metres away. The camera picture never leaves this device.</p></div><div class="half set"><div class="opts">${pick('kind', 'Game', G.kind, [['free', 'Practice'], ['301', '301'], ['501', '501']])}${pick('two', 'Play', duo() ? G.side : '1', [['1', 'Alone'], ['2', 'A friend'], ['3', 'An opponent']])}${pick('dbl', 'Finish on', G.opt.double ? 'y' : 'n', [['y', 'A double'], ['n', 'Any number']])}</div>${foe() ? `<button class="foe" id="foe">${portrait(foe())}<span>${foe().name}<small>Level ${foe().level} of ${RIVALS.length}. Tap to change</small></span></button>` : STEPS}</div>`); $('#sheet').className = 'halves start';
@@ -209,9 +209,9 @@ async function start(id) {
   mode('load', '<h2>Finding your hand</h2><p>Allow the camera if you’re asked.</p><div class="meter"><b id="ld"></b></div>'); const b = $('#ld'); b.style.transition = 'transform 7s cubic-bezier(.1,.7,.3,1)'; requestAnimationFrame(() => { b.style.transform = 'scaleX(.94)'; });
   let at = 'camera';
   try {
-    if (!tracker) tracker = new Tracker({ frame: onFrame, slow: () => store.set('slow', true), ended: () => { if (G.mode === 'play') trouble({ name: 'ended' }, 'camera'); } });
-    try { await tracker.start(dev); } catch (e) { if (!dev || e.name === 'NotAllowedError') throw e; store.set('cam', null); await tracker.start(); }
-    if (G.run !== run) return; at = 'tracker'; if (!tracker.worker) await tracker.load(store.get('slow', false)); if (G.run !== run) return; play();
+    if (!tracker) tracker = new Tracker({ frame: onFrame, slow: () => store.set('slow', true), ended: () => { if (G.mode === 'play') return trouble({ name: 'ended' }, 'camera'); tracker.stop(); if (G.pinch) cup(); }, broke: e => { if (tracker) { tracker.stop(); tracker.worker.terminate(); tracker = null; } if (!G.finger && G.mode === 'play') trouble(e, 'tracker'); else if (G.pinch) cup(); } });
+    try { await tracker.start(dev); } catch (e) { if (!dev || e.name === 'NotAllowedError' || G.run !== run) throw e; store.set('cam', null); await tracker.start(); }
+    if (G.run !== run) return; at = 'tracker'; await tracker.load(store.get('slow', false)); if (G.run !== run) return; play();
   } catch (e) { console.warn(e); if (at === 'tracker' && tracker) { tracker.stop(); if (tracker.worker) tracker.worker.terminate(); tracker = null; } if (G.run === run) trouble(e, at); }
 }
 function trouble(e, at) {
@@ -220,9 +220,9 @@ function trouble(e, at) {
   if (at === 'tracker') $('#err').textContent = 'Details: ' + String(e.message || e).slice(0, 160); $('#re').onclick = () => start(); $('#fin').onclick = byFinger; if ($('#set')) $('#set').onclick = () => N.settings();
 }
 async function menu() {
-  if (G.mode !== 'play') return; hand.drop(); G.busyMenu = G.wait; const cams = !G.finger && tracker ? await tracker.cameras() : [], tr = tracker && !G.finger;
+  if (G.mode !== 'play') return; drag = null; hand.drop(); const run = G.run, cams = !G.finger && tracker ? await tracker.cameras() : [], tr = tracker && !G.finger; if (G.mode !== 'play' || G.run !== run) return;   // the game may have moved on while the cameras were counted
   mode('page', `<div class="half main"><h2>Menu</h2><button class="go" id="back">Carry on</button><button class="alt" id="new">${G.cup ? 'See the draw' : 'New game'}</button>${G.finger ? '' : '<button class="alt" id="warm">Redo the warm-up</button>'}<button class="alt" id="quit">Main screen</button><p class="note" id="info"></p></div><div class="half set${G.finger ? '' : ' many'}">${G.finger ? '' : pick('speed', 'Aim moves', G.opt.speed, [['slow', 'Slow'], ['normal', 'Normal'], ['quick', 'Quick']]) + pick('forgive', 'Throw strength matters', G.opt.forgive, [['easy', 'A little'], ['normal', 'Normal'], ['real', 'A lot']]) + pick('feel', 'Letting go', G.opt.feel, [['light', 'Light'], ['normal', 'Normal'], ['firm', 'Firm']])}${pick('crd', 'Crowd', G.opt.crowd, [['on', 'Party'], ['quiet', 'Quiet'], ['off', 'Off']])}${pick('clr', 'Caller', G.opt.caller ? 'on' : 'off', [['on', 'On'], ['off', 'Off']])}${pick('snd', 'All sound', G.opt.sound ? 'on' : 'off', [['on', 'On'], ['off', 'Off']])}${cams.length > 1 ? '<label class="row"><span>Camera</span><br><select id="cams"></select></label>' : ''}</div>`); $('#sheet').className = 'halves menu' + (G.finger ? '' : ' busy');
-  for (const k of ['speed', 'forgive', 'feel']) onPick(k, v => { G.opt[k] = v; store.set('opt', G.opt); }); const set = (k, v) => { G.opt[k] = v; store.set('opt', G.opt); tune(); crowd.hum(0.6, 0.3); }; onPick('snd', v => set('sound', v === 'on')); onPick('crd', v => set('crowd', v)); onPick('clr', v => { set('caller', v === 'on'); if (v === 'on') caller.say('on'); });
+  for (const k of ['speed', 'forgive', 'feel']) onPick(k, v => { G.opt[k] = v; store.set('opt', G.opt); }); const set = (k, v) => { G.opt[k] = v; store.set('opt', G.opt); tune(); crowd.hum(0.6, 0.3); if (!G.opt.sound || !G.opt.caller) caller.hush(); }; onPick('snd', v => set('sound', v === 'on')); onPick('crd', v => set('crowd', v)); onPick('clr', v => { set('caller', v === 'on'); if (v === 'on') caller.say('on'); });
   if (cams.length > 1) { const s = $('#cams'); cams.forEach((c, i) => { const o = new Option(c.label || 'Camera ' + (i + 1), c.deviceId); o.selected = c.deviceId === tracker.id; s.add(o); }); s.onchange = () => { store.set('cam', s.value); start(s.value); }; }
   if (tr) $('#info').textContent = `Checking your hand ${Math.round(tracker.fps)} times a second with the ${tracker.model === 'full' ? 'precise' : 'quick'} tracker, from a ${tracker.video.videoWidth} × ${tracker.video.videoHeight} picture.`;
   $('#back').onclick = resume; $('#new').onclick = () => { if (G.cup) return cup(); resume(); G.warm = null; begin(); }; $('#quit').onclick = home; if ($('#warm')) $('#warm').onclick = () => { G.par = null; store.set('par', null); play(); };
@@ -230,7 +230,7 @@ async function menu() {
 function resume() { const o = hand; newHand(); hand.state = o.state === 'away' ? 'away' : 'open'; mode('play'); chalk(); hint(); if (theirs()) bowl(500); }
 function full() { try { if (!N && document.fullscreenEnabled && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch { /* not allowed here */ } }
 $('#gear').onclick = menu;
-addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (G.mode === 'play') menu(); else if ($('#foes') || $('#cup')) home(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') DT.back(); });
 
 /* ---------- touch and mouse ---------- */
 /* In the app the game fills the whole phone, where a browser's own bars leave it about four fifths of the height, and drawing
@@ -239,15 +239,15 @@ addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (G.mode ==
 const tall = () => innerHeight * (N ? 0.8 : 1), readings = e => { const l = N && e.getCoalescedEvents ? e.getCoalescedEvents() : []; return l.length ? l : [e]; };
 const START = { x: 0.0124, y: 0.038 };   // a touch starts aiming in the 1, just above the 25 ring
 let drag = null;
-view.addEventListener('pointerdown', e => { if (G.mode !== 'play' || !G.finger || G.wait || theirs()) return; if (G.again) return onward(); wake(); drag = { x: e.clientX, y: e.clientY, h: [{ t: e.timeStamp, y: e.clientY, ax: START.x, ay: START.y }] }; try { view.setPointerCapture(e.pointerId); } catch { /* fine */ } hand.state = 'held'; hand.aim = { ...START }; Object.assign(scene.aim, START); hand.push = 0; sfx.grab(); hideCall(); hint(); spot(2.4); });
+view.addEventListener('pointerdown', e => { if (e.button || (drag && !e.isPrimary) || G.mode !== 'play' || !G.finger || G.wait || theirs()) return; if (G.again) return onward(); wake(); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, h: [{ t: e.timeStamp, y: e.clientY, ax: START.x, ay: START.y }] }; try { view.setPointerCapture(e.pointerId); } catch { /* fine */ } hand.state = 'held'; hand.aim = { ...START }; Object.assign(scene.aim, START); hand.push = 0; sfx.grab(); hideCall(); hint(); spot(2.4); });
 view.addEventListener('pointermove', m => {
-  if (drag) for (const e of readings(m)) {
+  if (drag && m.pointerId === drag.id) for (const e of readings(m)) {
     const k = scene.see.h / innerHeight * 1.1, h = drag.h, l = h[h.length - 1], dt = Math.max(1, e.timeStamp - l.t), v = Math.hypot(e.clientX - drag.x, e.clientY - drag.y) / dt / tall() * 1000, f = v > 1.1 ? 0 : 1;
     hand.aim.x = clamp(hand.aim.x + (e.clientX - drag.x) * k * f, -0.28, 0.28); hand.aim.y = clamp(hand.aim.y - (e.clientY - drag.y) * k * f, -0.28, 0.28); drag.x = e.clientX; drag.y = e.clientY; h.push({ t: e.timeStamp, y: e.clientY, ax: hand.aim.x, ay: hand.aim.y }); while (h.length > 2 && e.timeStamp - h[0].t > 400) h.shift();
   }
 });
 const lift = e => {
-  if (!drag) return; const h = drag.h, up = o => (o.y - e.clientY) / Math.max(16, e.timeStamp - o.t) / tall() * 1000, a = h.filter(o => e.timeStamp - o.t < 260).reduce((p, o) => up(o) > up(p) ? o : p, h[h.length - 1]), v = up(a), w = h.filter((o, i) => o.t <= a.t && (!i || (h[i - 1].y - o.y) / Math.max(1, o.t - h[i - 1].t) / tall() * 1000 < 0.35)).pop() || h[0]; drag = null; hand.state = 'open';
+  if (!drag || e.pointerId !== drag.id) return; const h = drag.h, up = o => (o.y - e.clientY) / Math.max(16, e.timeStamp - o.t) / tall() * 1000, a = h.filter(o => e.timeStamp - o.t < 260).reduce((p, o) => up(o) > up(p) ? o : p, h[h.length - 1]), v = up(a), w = h.filter((o, i) => o.t <= a.t && (!i || (h[i - 1].y - o.y) / Math.max(1, o.t - h[i - 1].t) / tall() * 1000 < 0.35)).pop() || h[0]; drag = null; hand.state = 'open';
   if (e.type === 'pointercancel' || v < 0.35) return say(['No throw there', 'Flick upwards as you let go'], 1500); const r = { x: w.ax, y: w.ay, speed: par() * clamp(v / 2.2, 0.65, 1.5) }; loose(r); settle(r);
 };
 view.addEventListener('pointerup', lift); view.addEventListener('pointercancel', lift);
@@ -271,10 +271,10 @@ function tick(now) {
   if (G.mode === 'play') { hint(); if (!G.finger) drawPip(now); }
 }
 addEventListener('resize', () => scene.resize());
-window.DT = {
-  G, scene, caller, crowd, rival, theirs, spot, throwAt(x, y) { const r = { x, y, speed: par(), far: 0 }; tension(); loose(r); settle(r); }, get hand() { return hand; }, get tracker() { return tracker; }, tick,
+const DT = window.DT = {
+  G, scene, sound, caller, crowd, rival, theirs, spot, throwAt(x, y) { const r = { x, y, speed: par(), far: 0 }; tension(); loose(r); settle(r); }, get hand() { return hand; }, get tracker() { return tracker; }, tick,
   insets(t, b) { document.documentElement.style.setProperty('--top', t + 'px'); document.documentElement.style.setProperty('--bot', b + 'px'); },
-  onPause() { sound.pause(true); if (tracker && tracker.stream) { G.back = G.mode === 'play'; tracker.stop(); if (G.back) home(); } }, onResume() { sound.pause(false); }, back() { if (G.mode === 'play') { menu(); return true; } if ($('#back')) { resume(); return true; } if ($('#foes') || $('#cup')) { home(); return true; } if (G.mode === 'load' || $('#re')) { home(); return true; } return false; },
+  onPause() { sound.pause(true); if (tracker && tracker.stream) { const p = G.pinch; tracker.stop(); if (G.mode === 'play' || G.mode === 'load') home(); else if (p) cup(); } }, onResume() { sound.pause(false); }, back() { if (G.mode === 'play') { menu(); return true; } if ($('#back')) { resume(); return true; } if ($('#foes') || $('#cup')) { home(); return true; } if (G.mode === 'load' || $('#re')) { home(); return true; } return false; },
 };
 document.addEventListener('visibilitychange', () => { sound.pause(document.hidden); if (document.hidden && !N) DT.onPause(); });
 (async () => {

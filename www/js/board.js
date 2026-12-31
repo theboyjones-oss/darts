@@ -28,10 +28,10 @@ export function checkout(left, darts = 3, double = true) {
 
 /** Three darts at a time. Practice adds up what you score; 301 and 501 count down to exactly nothing. */
 export class Match {
-  constructor(kind, double = true) { this.kind = kind; this.down = kind !== 'free'; this.double = double; this.left = this.start = this.down ? +kind : 0; this.total = 0; this.darts = 0; this.visits = 0; this.best = 0; this.visit = []; this.over = false; }
+  constructor(kind, double = true) { this.kind = kind; this.down = kind !== 'free'; this.double = double; this.left = this.start = this.down ? +kind : 0; this.total = 0; this.darts = 0; this.visits = 0; this.best = 0; this.visit = []; this.over = this.ended = false; }
   get sum() { return this.visit.reduce((a, h) => a + h.value, 0); }
   /** How to finish with the darts still in hand, or null. */
-  get out() { return this.down && !this.over && this.visit.length < 3 ? checkout(this.left, 3 - this.visit.length, this.double) : null; }
+  get out() { return this.down && !this.ended && this.visit.length < 3 ? checkout(this.left, 3 - this.visit.length, this.double) : null; }
   add(h) {
     this.visit.push(h); this.darts++; const r = { end: this.visit.length === 3, bust: false, won: false, sum: this.sum };
     if (this.down) {
@@ -39,7 +39,7 @@ export class Match {
       if (this.left < 0 || (this.double && this.left === 1) || (!this.left && !good)) { this.left = this.start; r.bust = r.end = true; } else if (!this.left) r.won = r.end = this.over = true;
     }
     if (r.end && !r.bust) { this.best = Math.max(this.best, r.sum); this.total += r.sum; }
-    return r;
+    this.ended = r.end; return r;
   }
-  next() { this.visit = []; this.visits++; this.start = this.left; }
+  next() { this.visit = []; this.ended = false; this.visits++; this.start = this.left; }
 }

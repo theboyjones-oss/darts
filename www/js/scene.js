@@ -25,7 +25,8 @@ export class Scene {
     // Something for the metal to reflect: a dark green room, a bright ring, a warm lamp.
     const room = new T.Scene(); room.background = new T.Color('#0a120e'); const em = (geo, c, i, x, y, z) => { const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(i), side: T.DoubleSide })); m.position.set(x, y, z); room.add(m); return m; };
     em(new T.TorusGeometry(3.2, 0.28, 12, 48), '#ffdcb0', 9, 0, 0, -4); em(new T.PlaneGeometry(4, 1.2), '#ffd9a8', 7, 0, 5, 2).lookAt(0, 0, 0); em(new T.PlaneGeometry(1, 5), '#bcd8cc', 1.6, -5, 0, 1).lookAt(0, 0, 0); em(new T.PlaneGeometry(1.4, 5), '#ffc98a', 2.2, 5, 1, 2).lookAt(0, 0, 0); em(new T.PlaneGeometry(12, 12), '#0f3a2b', 0.7, 0, 0, -5);
-    const pm = new T.PMREMGenerator(this.gl); s.environment = pm.fromScene(room, 0.03).texture; pm.dispose();
+    // A phone can take the graphics away while the app is in the background, and this one picture has to be made again afterwards.
+    const shine = () => { const pm = new T.PMREMGenerator(this.gl); s.environment = pm.fromScene(room, 0.03).texture; pm.dispose(); }; shine(); this.gl.domElement.addEventListener('webglcontextrestored', () => setTimeout(shine));
     const lamp = new T.DirectionalLight('#ffe2bd', 1.5); lamp.position.set(-0.6, 1.4, 2); s.add(lamp);
 
     const glow = canvas(256, 256, (c, a) => { const q = c.createRadialGradient(a / 2, a / 2, a * 0.27, a / 2, a / 2, a * 0.5); q.addColorStop(0, 'rgba(255,205,140,0)'); q.addColorStop(0.2, 'rgba(255,214,158,.5)'); q.addColorStop(0.42, 'rgba(255,190,115,.13)'); q.addColorStop(1, 'rgba(255,180,100,0)'); c.fillStyle = q; c.fillRect(0, 0, a, a); });
@@ -80,7 +81,7 @@ export class Scene {
   }
 
   resize() {
-    const w = innerWidth, h = innerHeight; this.gl.setPixelRatio(Math.min(devicePixelRatio || 1, w * h > 1.2e6 ? 1.25 : window.Native ? 1.55 : 1.75)   /* the app has more screen to fill, so this keeps it as quick as the web version */ ); this.gl.setSize(w, h, false); const a = w / h; this.cam.aspect = a; this.tall = a < 1;
+    const w = innerWidth, h = innerHeight; if (!w || !h) return; this.gl.setPixelRatio(Math.min(devicePixelRatio || 1, w * h > 1.2e6 ? 1.25 : window.Native ? 1.55 : 1.75)   /* the app has more screen to fill, so this keeps it as quick as the web version */ ); this.gl.setSize(w, h, false); const a = w / h; this.cam.aspect = a; this.tall = a < 1;
     const see = this.tall ? Math.max(0.66 / a, 1.08) : Math.max(0.68, 1.06 / a); this.fov = 2 * Math.atan(see / 2 / EYE) * 180 / Math.PI; this.see = { h: see, w: see * a }; if (this.arena) { this.arena.size(a); this.backs.fit(this.see, EYE); }
     if (!this.slates) return; const [A, B] = this.slates, put = (o, kind, x, y, w, h) => { o.g.position.x = x; o.g.position.y = y; o.frame.material.map = this.art[kind]; o.frame.material.needsUpdate = true; o.frame.scale.set(w, h, 1); o.chalk.scale.set(w * 0.9, h * 0.88, 1); o.back.scale.set(w * 1.35, h * 1.4, 1); o.size = [w, h]; };
     if (this.tall) { const up = 0.03, room = see / 2 - 0.315 + up, H = Math.min(room - 0.05, this.see.w * 0.92 * 0.36 / 0.82, 0.3), y = 0.325 + H / 2 + Math.max(0, room - H - 0.12) * 0.3; put(A, 'wide', 0, y, H * 0.82 / 0.36, H); A.g.visible = true; B.g.visible = false; this.lift = up; }
@@ -129,7 +130,7 @@ export class Scene {
     if (m.name !== name) { m.bed.geometry.dispose(); m.bed.geometry = bull ? new T.CircleGeometry(RAD.bull + 0.0008, 32) : new T.RingGeometry(RAD.d0 - 0.001, RAD.d1 + 0.0025, 14, 1, Math.PI / 2 - a - Math.PI / 20, Math.PI / 10); m.name = name; } for (const n of ['glow', 'ping']) { m[n].position.x = Math.sin(a) * r; m[n].position.y = Math.cos(a) * r; }
     const now = performance.now(); if (now >= m.until) m.since = now; m.until = Math.max(m.until, now + secs * 1000); m.left = (m.until - now) / 1000;
   }
-  clearDarts() { for (const d of this.darts) { d.out = 0; } }
+  clearDarts() { this.fly = null; for (const d of this.darts) if (d.out === undefined) d.out = 0; }   // one still in the air goes too, and never lands
   slatesOn(on) { for (const o of this.slates) o.chalk.visible = on; }
   ready(on) { this.mine.g.visible = on; }
 
@@ -149,11 +150,11 @@ export class Scene {
     // The dart in your hand
     const p = this.hold(); this.point(this.mine, p, V(this.aim.x, this.aim.y + 0.12, FACE)); this.mine.roll.rotation.z += dt * (o.held ? 0.15 : 0.7);
     // The dart in the air
-    const f = this.fly; let focus = null;
+    const f = this.fly;
     if (f) {
       f.t += dt / f.secs; if (f.to2) { f.land.x += (f.to2.x - f.land.x) * k(16); f.land.y += (f.to2.y - f.land.y) * k(16); if (f.t > 0.93) Object.assign(f.land, f.to2); }
       const at = q => V(mix(f.from.x, f.land.x, q), mix(f.from.y, f.land.y, q) + 0.32 * q * (1 - q), mix(f.from.z, FACE - 0.007, q));
-      if (f.t >= 1) this.stick(f); else { const a = at(f.t), b = at(f.t + 0.03); this.point(f, a, b); f.roll.rotation.z = f.spin + f.t * 5; f.g.rotateX(Math.sin(f.t * 26) * 0.06 * (1 - f.t)); focus = a; }
+      if (f.t >= 1) this.stick(f); else { const a = at(f.t), b = at(f.t + 0.03); this.point(f, a, b); f.roll.rotation.z = f.spin + f.t * 5; f.g.rotateX(Math.sin(f.t * 26) * 0.06 * (1 - f.t)); }
     }
     for (const d of [...this.darts]) {
       if (d.stuck !== undefined && d.stuck < 1) { d.stuck = Math.min(1, d.stuck + dt * 2.2); d.g.quaternion.copy(d.rest); const a = Math.exp(-d.stuck * 6) * Math.sin(d.stuck * 60) * 0.1; d.g.rotateX(a); }

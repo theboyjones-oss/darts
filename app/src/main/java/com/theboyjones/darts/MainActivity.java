@@ -67,7 +67,8 @@ public class MainActivity extends Activity {
                 float d = getResources().getDisplayMetrics().density;
                 top = Math.round(in.getSystemWindowInsetTop() / d);
                 bottom = 0;
-                root.setPadding(0, 0, 0, in.getSystemWindowInsetBottom());   // keeps a flick clear of the phone's own swipe-up strip, as a browser does
+                // Keeps a flick clear of the phone's own swipe-up strip, as a browser does, and a sideways screen clear of the camera hole and buttons
+                root.setPadding(in.getSystemWindowInsetLeft(), 0, in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
                 sendInsets();
                 return in.consumeSystemWindowInsets();
             }

@@ -37,11 +37,13 @@ export class Finder {
 export class Tracker {
   constructor(on) { this.on = on; this.video = document.createElement('video'); this.video.playsInline = true; this.video.muted = true; this.idle = false; this.ms = []; this.ticks = []; this.fps = 0; this.now = null; this.model = 'full'; this.find = new Finder(); }
 
-  async load(slow) {
+  /** Loads once, however many times it is asked. */
+  load(slow) { return this.loading || (this.loading = this.open(slow).catch(e => { this.loading = null; throw e; })); }
+  async open(slow) {
     const v = 'vision/';
     const [code, loader, wasm, full, lite, body] = await Promise.all([get('worker.js', 'url'), get(v + 'vision_wasm_internal.js', 'url'), get(v + 'vision_wasm_internal.wasm', 'url'), get(v + 'hand_full.task'), get(v + 'hand_lite.task'), get(v + 'pose_lite.task')]);
     this.worker = new Worker(code); this.worker.onmessage = e => this.reply(e.data);
-    this.worker.onerror = e => { if (this.wait) { this.wait.no(new Error(e.message || 'worker')); this.wait = null; } };
+    this.worker.onerror = e => { if (this.wait) { this.wait.no(new Error(e.message || 'worker')); this.wait = null; } else this.on.broke(new Error(e.message || 'worker')); };
     this.model = slow ? 'lite' : 'full'; await this.ask({ files: { loader, wasm, full, lite, body }, setup: this.model });
   }
   ask(m) { this.idle = false; return new Promise((yes, no) => { this.wait = { yes, no }; this.worker.postMessage(m); }); }
@@ -82,7 +84,7 @@ export class Tracker {
       if (c) m.hand.p = m.hand.p.map(p => [(c.x + p[0] * c.s) / W, (c.y + p[1] * c.s) / H]);
       r = measure(m.hand, W, H); r.p = m.hand.p; this.ms.push(m.ms); if (this.ms.length > 40) this.ms.shift();
       // A slower device gets the lighter hand model, once, by itself.
-      if (this.model === 'full' && this.ms.length === 40 && median(this.ms) > 42) { this.model = 'lite'; this.ms = []; this.on.slow(); this.ask({ setup: 'lite' }).catch(() => {}); }
+      if (this.model === 'full' && this.ms.length === 40 && median(this.ms) > 42) { this.model = 'lite'; this.ms = []; this.on.slow(); this.ask({ setup: 'lite' }).catch(e => this.on.broke(e)); }
     }
     this.find.hand(r, W, H, m.t); this.now = r; this.crop = c; this.on.frame(r, m.t);
   }
