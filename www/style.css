@@ -96,3 +96,8 @@ select{min-height:46px;max-width:80vw;border-radius:12px;border:0;background:var
 @media(min-aspect-ratio:1/1) and (min-height:481px){.who #foes{width:min(calc(100vw - var(--dave)*1.05 - 22px),calc(var(--u)*88))}}
 @media(min-aspect-ratio:1/1) and (max-height:480px){.halves.busy .go,.halves.busy .alt{min-width:176px}.page #sheet.menu.busy{gap:0 16px}.busy .pick button{min-width:58px}}
 @media(max-aspect-ratio:1/1){#sheet.start .note{min-height:0;line-height:1.15}#sheet.start{padding-top:calc(var(--u) + var(--top));padding-bottom:calc(var(--u) + var(--bot))}}
+
+/* The name: two chalked lines */
+.logo small{display:block;font-size:.5em;line-height:.95;margin-top:.12em;color:#ffd166}.start h1.logo{font-size:calc(var(--u)*11.5)}
+@media(max-aspect-ratio:1/1){.start h1.logo{font-size:calc(var(--u)*8.8)}}
+@media(min-aspect-ratio:1/1) and (max-height:480px){.start h1.logo{font-size:49px}}

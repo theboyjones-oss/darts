@@ -8,5 +8,5 @@ dalvik-exchange --dex --min-sdk-version=26 --output=$O/classes.dex $O/cls; cp -r
 sed 's/<manifest /<manifest package="com.theboyjones.darts" /' app/src/main/AndroidManifest.xml > $O/AndroidManifest.xml
 aapt package -f -M $O/AndroidManifest.xml -S app/src/main/res -A $O/assets -I $J --min-sdk-version 26 --target-sdk-version 36 --version-code ${1:-1} --version-name ${2:-0.1} -F $O/u.apk
 (cd $O && aapt add u.apk classes.dex >/dev/null); zipalign -f -p 4 $O/u.apk $O/a.apk; P=$(cut -d= -f2- $K/keystore.properties)
-apksigner sign --ks $K/release.jks --ks-pass pass:$P --min-sdk-version 26 --out Darts.apk $O/a.apk; rm -f Darts.apk.idsig
-apksigner verify --min-sdk-version 26 -v Darts.apk | grep -E "v2|v3 "; zipalign -c -p 4 Darts.apk && echo aligned; ls -la Darts.apk
+apksigner sign --ks $K/release.jks --ks-pass pass:$P --min-sdk-version 26 --out Darts-With-Dave.apk $O/a.apk; rm -f Darts-With-Dave.apk.idsig
+apksigner verify --min-sdk-version 26 -v Darts-With-Dave.apk | grep -E "v2|v3 "; zipalign -c -p 4 Darts-With-Dave.apk && echo aligned; ls -la Darts-With-Dave.apk

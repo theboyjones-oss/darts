@@ -1,8 +1,8 @@
-# Darts
+# Darts With Dave!
 
 Throw virtual darts with your real hand, seen by the camera, with Dave from SpeedQuiz as the compère, and a cartoon crowd you can switch on in the menu. One player or two.
 
-**Download the latest version:** https://github.com/theboyjones-oss/darts/releases/latest/download/Darts.apk
+**Download the latest version:** https://github.com/theboyjones-oss/darts/releases/latest/download/Darts-With-Dave.apk
 
 The camera picture is only ever looked at on the device.
 
@@ -18,7 +18,7 @@ The camera picture is only ever looked at on the device.
 - `art/set.py`: the wall, board and slates, built in Blender. `art/toons.py`: the 36 people in the crowd. `art/fans.py`: the first crowd, no longer used
 - `sound/crowd.py`: mixes the crowd from public-domain recordings. `sound/lines.py`: cuts a long Voicebox export of Dave into lines, polishes them (`polish.py`) and checks the words. `sound/pack.py`: packs them up. `sound/caller.py`: the first caller, no longer used
 - `tests/`: made-up throws (`throws.mjs`), real tracked hands (`film.py`, `dump.py`, `replay.mjs`), the whole game played from film (`play.py`), the crowd and Dave (`party.py`), two players (`two.py`), the crowd switch and where Dave stands (`quiet.py`), touch throws (`touch.py`), the app and the web version throwing alike (`feel.py`), the lit double (`double.py`), the smoke (`smoke.py`), scoring and finishes (`board.mjs`)
-- `build.sh 16 0.16`: signed Darts.apk, version code 16, version 0.16. `bundle.sh`: the web version in `dist/`
+- `build.sh 17 0.17`: signed Darts-With-Dave.apk, version code 17, version 0.17. `bundle.sh`: the web version in `dist/`
 
 The signing key is private and must never be added here.
 
